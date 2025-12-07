@@ -42,23 +42,27 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 ### Quick Start (Local Development)
 
 **Prerequisites:**
-- Python 3.9+ (Python 3.10 recommended for Piper TTS)
+- Python 3.9+ (Python 3.10 recommended)
 - Node.js 18+
 - Ollama running locally
 - Docker (for Piper TTS voice)
 
-```bash
+#### Windows Setup
+
+```powershell
 # Terminal 1 - Start Ollama
 ollama serve
 ollama pull huihui_ai/qwen3-abliterated:8b
 
 # Terminal 2 - Start Piper TTS (Docker)
-docker run -d --name piper -p 10200:10200 \
-  -e PIPER_VOICE=en_US-hfc_male-medium \
+docker run -d --name piper -p 10200:10200 `
+  -e PIPER_VOICE=en_US-hfc_male-medium `
   lscr.io/linuxserver/piper:latest
 
 # Terminal 3 - Backend
 cd backend
+python -m venv venv
+.\venv\Scripts\activate
 pip install -r requirements.txt
 python main.py
 
@@ -67,6 +71,75 @@ cd frontend
 npm install
 npm run dev
 ```
+
+#### macOS Setup
+
+```bash
+# Install Homebrew (if needed)
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# Install dependencies
+brew install node ollama
+
+# Start Ollama
+ollama serve
+ollama pull huihui_ai/qwen3-abliterated:8b
+
+# Start Piper TTS (Docker Desktop must be running)
+docker run -d --name piper -p 10200:10200 \
+  -e PIPER_VOICE=en_US-hfc_male-medium \
+  lscr.io/linuxserver/piper:latest
+
+# Backend
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+python main.py
+
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+#### macOS with Anaconda (Recommended)
+
+```bash
+# Install Anaconda from https://www.anaconda.com/download
+# Or via Homebrew:
+brew install --cask anaconda
+
+# Create conda environment
+conda create -n ardn python=3.10 -y
+conda activate ardn
+
+# Install Ollama
+brew install ollama
+ollama serve  # Run in separate terminal
+ollama pull huihui_ai/qwen3-abliterated:8b
+
+# Start Piper TTS (Docker Desktop must be running)
+docker run -d --name piper -p 10200:10200 \
+  -e PIPER_VOICE=en_US-hfc_male-medium \
+  lscr.io/linuxserver/piper:latest
+
+# Backend
+cd backend
+pip install -r requirements.txt
+python main.py
+
+# Frontend (new terminal)
+cd frontend
+npm install
+npm run dev
+```
+
+**Anaconda Tips:**
+- Use `conda activate ardn` before running the backend
+- To deactivate: `conda deactivate`
+- List environments: `conda env list`
+- Remove environment: `conda env remove -n ardn`
 
 - **Frontend:** http://localhost:3333
 - **Backend:** http://localhost:8333
