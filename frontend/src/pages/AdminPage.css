@@ -859,3 +859,84 @@ body:has(.admin-page),
   border-radius: 3px;
 }
 
+/* ═══════════════════════════════════════════════════════════════════════════ */
+/* Activity Log Panel - Tracks all point/percentage changes */
+/* ═══════════════════════════════════════════════════════════════════════════ */
+
+.activity-log-panel {
+  grid-column: span 2;
+}
+
+.activity-log {
+  max-height: 400px;
+  overflow-y: auto;
+  background: #0a0a12;
+  border-radius: 6px;
+  padding: 10px;
+}
+
+.activity-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.activity-table th {
+  background: #1a1a2e;
+  color: #0ff;
+  padding: 10px 8px;
+  text-align: left;
+  font-weight: bold;
+  border-bottom: 2px solid #0ff3;
+  position: sticky;
+  top: 0;
+}
+
+.activity-table td {
+  padding: 8px;
+  border-bottom: 1px solid #1a1a2e;
+  vertical-align: middle;
+}
+
+.activity-row:hover {
+  background: #1a1a2e;
+}
+
+.activity-time {
+  font-family: 'Share Tech Mono', monospace;
+  color: #888;
+  white-space: nowrap;
+}
+
+.activity-source {
+  font-weight: bold;
+  text-transform: capitalize;
+}
+
+.source-security_code .activity-source { color: #f59e0b; }
+.source-chat_challenge .activity-source { color: #3b82f6; }
+.source-scorecard .activity-source { color: #10b981; }
+.source-gm_action .activity-source { color: #a855f7; }
+
+.activity-action {
+  color: #0ff;
+  font-size: 0.8rem;
+}
+
+.activity-details {
+  color: #fff;
+}
+
+.activity-code {
+  font-family: 'Share Tech Mono', monospace;
+  color: #f59e0b;
+  font-size: 0.8rem;
+}
+
+.activity-log-panel .log-empty {
+  text-align: center;
+  padding: 30px;
+  color: #666;
+  font-style: italic;
+}
+

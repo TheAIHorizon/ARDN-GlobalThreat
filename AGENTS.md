@@ -96,6 +96,27 @@ Singleton `GameState` class that tracks:
 - `team_score`
 - `session_duration`
 - `attack_running` flag
+- `activity_log` - Tracks all point/percentage changes
+
+**Activity Log System:**
+The `GameState` class includes an activity logging system:
+```python
+# Log an activity
+game_state.log_activity(
+    source="security_code",  # or "chat_challenge", "scorecard", "gm_action"
+    action_type="sector_reduction",  # or "all_reduction", "time_bonus", "achievement"
+    details="-15% to Financial",
+    amount=-15.0,
+    sector="financial",
+    code_or_riddle="SWORDFISH"
+)
+
+# Get the log
+log = game_state.get_activity_log()  # Returns list of dicts
+
+# Clear the log
+game_state.clear_activity_log()
+```
 
 ### ollama_chat.py
 Handles AI personality chat:
@@ -199,6 +220,12 @@ GET  /api/tts/status
 GET  /api/comfyui/status
 POST /api/comfyui/config
 POST /api/comfyui/generate/event/{type}
+
+# Activity Log
+GET    /api/activity-log           # Get all logged activities
+DELETE /api/activity-log           # Clear the activity log
+POST   /api/activity-log/scorecard # Log scorecard achievement
+       # body: {"student_name": "John", "achievement": "PW: PHOENIX", "points": 10}
 ```
 
 ### WebSocket Endpoints
@@ -274,6 +301,43 @@ The system is designed to run on a single GPU:
 - Keep `NUM_CTX` at 8192 in `ollama_chat.py`
 - Don't set `USE_AI_ATTACKS=true` unless you have spare VRAM
 - ComfyUI generation is async and temporary
+
+## Activity Log System
+
+The backend tracks all point and percentage changes through an activity log. This helps GMs see exactly what happened during a session.
+
+### What Gets Logged
+
+| Source | Trigger | Example |
+|--------|---------|---------|
+| `security_code` | Player enters valid password | `-15% to Financial via SWORDFISH` |
+| `chat_challenge` | Player answers riddle correctly | `-10% to Power via riddle_echo` |
+| `scorecard` | GM checks achievement box | `John Smith: PW: PHOENIX-7X (+10 pts)` |
+
+### Viewing the Log
+
+- **Admin Panel:** `/admin` → scroll to **📊 Activity Log** section
+- **API:** `GET /api/activity-log`
+
+### Log Entry Format
+
+```json
+{
+  "timestamp": "14:32:15",
+  "source": "security_code",
+  "action_type": "sector_reduction",
+  "details": "-15% to Financial Systems",
+  "amount": -15.0,
+  "sector": "financial",
+  "code_or_riddle": "SWORDFISH"
+}
+```
+
+### Integration Points
+
+- `game_state.try_password()` - Logs security code usage
+- `main.py apply_reward()` - Logs chat challenge rewards
+- `StudentScorecard.jsx toggleAchievement()` - Calls `/api/activity-log/scorecard`
 
 ## Testing
 
@@ -457,7 +521,7 @@ Key considerations:
 
 ---
 
-*Document last updated: December 6, 2025*
+*Document last updated: December 7, 2025*
 
 
 

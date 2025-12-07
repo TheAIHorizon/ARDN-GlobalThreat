@@ -17,6 +17,7 @@ function AdminPage() {
   const [passwords, setPasswords] = useState({})
   const [newPassword, setNewPassword] = useState({ code: '', domain_id: '', reduction_percent: 15, hint: '' })
   const [hintText, setHintText] = useState('')
+  const [activityLog, setActivityLog] = useState([])
 
   // Override global overflow:hidden for this page
   useEffect(() => {
@@ -47,18 +48,20 @@ function AdminPage() {
   useEffect(() => {
     const fetchState = async () => {
       try {
-        const [stateRes, missionsRes, challengesRes, chatRes, passwordsRes] = await Promise.all([
+        const [stateRes, missionsRes, challengesRes, chatRes, passwordsRes, activityRes] = await Promise.all([
           fetch(`${API_BASE}/api/state`),
           fetch(`${API_BASE}/api/missions`),
           fetch(`${API_BASE}/api/challenges`),
           fetch(`${API_BASE}/api/chat/session`),
-          fetch(`${API_BASE}/api/passwords`)
+          fetch(`${API_BASE}/api/passwords`),
+          fetch(`${API_BASE}/api/activity-log`)
         ])
         const state = await stateRes.json()
         const missionsData = await missionsRes.json()
         const challengesData = await challengesRes.json()
         const chatData = await chatRes.json()
         const passwordsData = await passwordsRes.json()
+        const activityData = await activityRes.json()
         
         setGameState(state)
         setMissions(missionsData.missions || [])
@@ -69,6 +72,7 @@ function AdminPage() {
         setActiveChallenge(challengesData.active_challenge)
         setChatSession(chatData)
         setPasswords(passwordsData || {})
+        setActivityLog(activityData.log || [])
       } catch (err) {
         console.error('Failed to fetch state:', err)
       }
@@ -711,6 +715,55 @@ function AdminPage() {
               <div className="log-empty">No events yet</div>
             )}
           </div>
+        </section>
+
+        {/* Activity Log Panel - Tracks all point/percentage changes */}
+        <section className="admin-panel activity-log-panel">
+          <h2>📊 Activity Log <span style={{fontSize: '0.7em', color: '#888'}}>(Points & % Changes)</span></h2>
+          <div className="activity-log">
+            <table className="activity-table">
+              <thead>
+                <tr>
+                  <th>Time</th>
+                  <th>Source</th>
+                  <th>Action</th>
+                  <th>Details</th>
+                  <th>Code/Riddle</th>
+                </tr>
+              </thead>
+              <tbody>
+                {activityLog.slice().reverse().map((entry, idx) => (
+                  <tr key={idx} className={`activity-row source-${entry.source}`}>
+                    <td className="activity-time">{entry.timestamp}</td>
+                    <td className="activity-source">
+                      {entry.source === 'security_code' && '🔐'}
+                      {entry.source === 'chat_challenge' && '💬'}
+                      {entry.source === 'scorecard' && '📋'}
+                      {entry.source === 'gm_action' && '👑'}
+                      {' '}{entry.source.replace('_', ' ')}
+                    </td>
+                    <td className="activity-action">{entry.action_type}</td>
+                    <td className="activity-details">{entry.details}</td>
+                    <td className="activity-code">{entry.code_or_riddle || '-'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {activityLog.length === 0 && (
+              <div className="log-empty">No activities logged yet</div>
+            )}
+          </div>
+          <button 
+            onClick={async () => {
+              await fetch(`${API_BASE}/api/activity-log`, { method: 'DELETE' })
+              setActivityLog([])
+              showNotification('Activity log cleared')
+            }} 
+            className="btn btn-reset-mission"
+            style={{marginTop: '10px'}}
+          >
+            🗑 Clear Log
+          </button>
         </section>
 
         {/* API Reference Panel */}

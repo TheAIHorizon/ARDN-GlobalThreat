@@ -91,7 +91,7 @@
 }
 
 .section-note {
-  color: #888;
+  color: #ccc;
   font-size: 0.8rem;
   font-weight: normal;
 }
@@ -129,13 +129,14 @@
 }
 
 .source-cell {
-  color: #888;
+  color: #ccc;
   font-size: 0.85rem;
 }
 
 .question-cell {
   max-width: 400px;
   font-size: 0.85rem;
+  color: #fff;
 }
 
 .diff-cell {
@@ -379,7 +380,7 @@
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════ */
-/* PRINT STYLES - Optimized for 8.5x11 Letter */
+/* PRINT STYLES - High Contrast Black & White for Clear Printing */
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
 @media print {
@@ -398,41 +399,207 @@
     background: #fff !important;
   }
 
+  /* ═══ PAGE CONTAINER ═══ */
   .answer-key-page {
     background: #fff !important;
     padding: 0.25in !important;
     color: #000 !important;
   }
 
+  /* ═══ HEADER ═══ */
   .answer-key-header {
-    background: #f0f0f0 !important;
-    border: 2px solid #333 !important;
+    background: #fff !important;
+    border: 3px solid #000 !important;
     padding: 15px !important;
     margin-bottom: 20px !important;
   }
 
   .answer-key-header h1 {
-    color: #c00 !important;
+    color: #000 !important;
     font-size: 18pt !important;
     text-shadow: none !important;
   }
 
   .answer-key-header .subtitle {
-    color: #c00 !important;
+    color: #000 !important;
+    font-size: 10pt !important;
+    font-weight: bold !important;
+  }
+
+  /* ═══ ANSWER SECTIONS (Main containers) ═══ */
+  .answer-section {
+    background: #fff !important;
+    border: 2px solid #000 !important;
+    border-radius: 0 !important;
+    padding: 15px !important;
+    margin-bottom: 20px !important;
+    page-break-inside: avoid !important;
+  }
+
+  .answer-section h2 {
+    color: #000 !important;
+    font-size: 14pt !important;
+    font-weight: bold !important;
+    border-bottom: 2px solid #000 !important;
+    padding-bottom: 8px !important;
+    margin-bottom: 15px !important;
+  }
+
+  .section-note {
+    color: #333 !important;
+    font-size: 9pt !important;
+  }
+
+  /* ═══ TABLES (Codes & Riddles) ═══ */
+  .codes-table, .riddles-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    border: 2px solid #000 !important;
+  }
+
+  .codes-table th, .riddles-table th {
+    background: #000 !important;
+    color: #fff !important;
+    padding: 10px !important;
+    font-size: 10pt !important;
+    font-weight: bold !important;
+    border: 1px solid #000 !important;
+  }
+
+  .codes-table td, .riddles-table td {
+    padding: 8px 10px !important;
+    border: 1px solid #000 !important;
+    font-size: 9pt !important;
+    color: #000 !important;
+    background: #fff !important;
+  }
+
+  .codes-table tr:nth-child(even) td,
+  .riddles-table tr:nth-child(even) td {
+    background: #f0f0f0 !important;
+  }
+
+  /* Code cells - bold black box */
+  .codes-table .code-cell code,
+  .riddles-table .answer-cell code,
+  .code-cell code {
+    background: #000 !important;
+    color: #fff !important;
+    padding: 4px 10px !important;
+    border-radius: 0 !important;
+    font-weight: bold !important;
     font-size: 10pt !important;
   }
 
+  .effect-cell {
+    color: #000 !important;
+    font-weight: bold !important;
+  }
+
+  .source-cell {
+    color: #333 !important;
+    font-size: 8pt !important;
+  }
+
+  .question-cell {
+    color: #000 !important;
+    font-size: 9pt !important;
+  }
+
+  .diff-cell {
+    color: #000 !important;
+    font-weight: bold !important;
+  }
+
+  .reward-cell {
+    color: #000 !important;
+    font-weight: bold !important;
+    font-size: 9pt !important;
+  }
+
+  /* Difficulty indicators - all black for print */
+  .difficulty-easy .diff-cell,
+  .difficulty-medium .diff-cell,
+  .difficulty-hard .diff-cell {
+    color: #000 !important;
+  }
+
+  /* ═══ QUICK CODES SECTION ═══ */
+  .quick-codes {
+    background: #f5f5f5 !important;
+    border: 3px solid #000 !important;
+    border-radius: 0 !important;
+    padding: 15px !important;
+    margin-bottom: 20px !important;
+    page-break-inside: avoid !important;
+  }
+
+  .quick-codes h3 {
+    color: #000 !important;
+    font-size: 12pt !important;
+    font-weight: bold !important;
+    margin-bottom: 10px !important;
+  }
+
+  .codes-list {
+    gap: 8px !important;
+  }
+
+  .codes-list code {
+    background: #000 !important;
+    color: #fff !important;
+    padding: 5px 10px !important;
+    border-radius: 0 !important;
+    font-weight: bold !important;
+    font-size: 9pt !important;
+  }
+
+  /* ═══ TIPS SECTION ═══ */
+  .tips-section {
+    background: #fff !important;
+    border: 2px solid #000 !important;
+    border-radius: 0 !important;
+    padding: 15px !important;
+    margin-bottom: 20px !important;
+    page-break-inside: avoid !important;
+  }
+
+  .tips-section h2 {
+    color: #000 !important;
+    font-size: 12pt !important;
+    font-weight: bold !important;
+  }
+
+  .tips-grid {
+    gap: 10px !important;
+  }
+
+  .tip {
+    background: #f5f5f5 !important;
+    padding: 10px !important;
+    border: 1px solid #000 !important;
+    border-radius: 0 !important;
+    font-size: 9pt !important;
+    color: #000 !important;
+  }
+
+  .tip strong {
+    color: #000 !important;
+    font-weight: bold !important;
+  }
+
+  /* ═══ LEGACY STYLES (kept for compatibility) ═══ */
   .answers-table {
     margin-bottom: 20px !important;
   }
 
   .answers-table table {
     background: #fff !important;
-    border: 1px solid #000 !important;
+    border: 2px solid #000 !important;
   }
 
   .answers-table th {
-    background: #333 !important;
+    background: #000 !important;
     color: #fff !important;
     padding: 8px !important;
     font-size: 9pt !important;
@@ -440,8 +607,9 @@
 
   .answers-table td {
     padding: 6px 8px !important;
-    border: 1px solid #ccc !important;
+    border: 1px solid #000 !important;
     font-size: 9pt !important;
+    color: #000 !important;
   }
 
   .sector-icon {
@@ -450,36 +618,32 @@
 
   .sector-name {
     color: #000 !important;
-  }
-
-  .code-cell code {
-    background: #c00 !important;
-    color: #fff !important;
-    padding: 3px 8px !important;
-    font-size: 10pt !important;
+    font-weight: bold !important;
   }
 
   .challenge-cell {
-    color: #006 !important;
+    color: #000 !important;
+    font-weight: bold !important;
   }
 
   .hint-cell {
-    color: #666 !important;
+    color: #333 !important;
     font-size: 8pt !important;
   }
 
   .quick-reference {
     background: #f5f5f5 !important;
-    border: 2px solid #006 !important;
+    border: 2px solid #000 !important;
     padding: 15px !important;
     margin-bottom: 15px !important;
     page-break-inside: avoid !important;
   }
 
   .quick-reference h2 {
-    color: #006 !important;
+    color: #000 !important;
     font-size: 12pt !important;
     margin-bottom: 10px !important;
+    font-weight: bold !important;
   }
 
   .codes-grid {
@@ -487,27 +651,30 @@
   }
 
   .code-item {
-    background: #eee !important;
+    background: #f5f5f5 !important;
     padding: 6px !important;
-    border-left: 3px solid #c00 !important;
+    border: 1px solid #000 !important;
+    border-left: 4px solid #000 !important;
   }
 
   .code-item code {
-    background: #c00 !important;
+    background: #000 !important;
+    color: #fff !important;
     font-size: 9pt !important;
   }
 
   .tools-reference {
-    background: #f5f5f5 !important;
-    border: 1px solid #999 !important;
+    background: #fff !important;
+    border: 2px solid #000 !important;
     padding: 10px !important;
     page-break-inside: avoid !important;
   }
 
   .tools-reference h2 {
-    color: #333 !important;
+    color: #000 !important;
     font-size: 11pt !important;
     margin-bottom: 10px !important;
+    font-weight: bold !important;
   }
 
   .tools-grid {
@@ -515,13 +682,15 @@
   }
 
   .tool-item {
-    background: #eee !important;
+    background: #f5f5f5 !important;
     padding: 6px !important;
+    border: 1px solid #000 !important;
   }
 
   .tool-item strong {
-    color: #006 !important;
+    color: #000 !important;
     font-size: 9pt !important;
+    font-weight: bold !important;
   }
 
   .tool-item span {
@@ -531,10 +700,12 @@
 
   .footer-note {
     padding: 10px !important;
+    border-top: 1px solid #000 !important;
+    margin-top: 20px !important;
   }
 
   .footer-note p {
-    color: #666 !important;
+    color: #333 !important;
     font-size: 9pt !important;
   }
 }

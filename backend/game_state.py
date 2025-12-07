@@ -5,9 +5,21 @@ Handles domain compromise levels, passwords, and game progression.
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Callable, Any
+from datetime import datetime
 import asyncio
 import random
 import time
+
+@dataclass
+class ActivityLogEntry:
+    """Single entry in the activity log."""
+    timestamp: str
+    source: str  # "security_code", "chat_challenge", "scorecard", "gm_action"
+    action_type: str  # "sector_reduction", "all_reduction", "time_bonus", "score_change"
+    details: str
+    amount: float
+    sector: Optional[str] = None
+    code_or_riddle: Optional[str] = None
 
 @dataclass
 class Domain:
@@ -54,8 +66,49 @@ class GameState:
         self.on_update_callbacks: List[Callable] = []
         self._attack_task: Optional[asyncio.Task] = None
         
+        # Activity log - tracks all point/percentage changes
+        self.activity_log: List[ActivityLogEntry] = []
+        
         # Initialize default passwords
         self._init_default_passwords()
+    
+    def log_activity(self, source: str, action_type: str, details: str, 
+                     amount: float, sector: Optional[str] = None, 
+                     code_or_riddle: Optional[str] = None):
+        """Log an activity (reduction, bonus, score change)."""
+        entry = ActivityLogEntry(
+            timestamp=datetime.now().strftime("%H:%M:%S"),
+            source=source,
+            action_type=action_type,
+            details=details,
+            amount=amount,
+            sector=sector,
+            code_or_riddle=code_or_riddle
+        )
+        self.activity_log.append(entry)
+        # Keep last 100 entries
+        if len(self.activity_log) > 100:
+            self.activity_log = self.activity_log[-100:]
+        print(f"[ACTIVITY LOG] {entry.timestamp} | {source} | {action_type} | {details}")
+    
+    def get_activity_log(self) -> List[dict]:
+        """Get the activity log as a list of dicts."""
+        return [
+            {
+                "timestamp": e.timestamp,
+                "source": e.source,
+                "action_type": e.action_type,
+                "details": e.details,
+                "amount": e.amount,
+                "sector": e.sector,
+                "code_or_riddle": e.code_or_riddle
+            }
+            for e in self.activity_log
+        ]
+    
+    def clear_activity_log(self):
+        """Clear the activity log."""
+        self.activity_log = []
     
     def _init_domains(self) -> Dict[str, Domain]:
         """Initialize all critical infrastructure domains."""
@@ -92,7 +145,7 @@ class GameState:
             # ═══════════════════════════════════════════════════════════════
             # INTEL DOCUMENT CODES (12 sectors - from crypto challenges)
             # ═══════════════════════════════════════════════════════════════
-            Password("VAULT_OPEN", "financial", 15.0, True, False, "Intel Doc: MD5 Hash"),
+            Password("SWORDFISH", "financial", 15.0, True, False, "Intel Doc: MD5 Hash"),
             Password("SIGNAL_CLEAR", "telecom", 15.0, True, False, "Intel Doc: Base64"),
             Password("GRID_ISOLATE", "power", 20.0, True, False, "Intel Doc: Hex Dump"),
             Password("AQUA_SAFE", "water", 20.0, True, False, "Intel Doc: Elements"),
@@ -104,6 +157,22 @@ class GameState:
             Password("CARGO_STOP", "supply", 15.0, True, False, "Intel Doc: ROT13"),
             Password("BROADCAST_OFF", "media", 15.0, True, False, "Intel Doc: URL Encode"),
             Password("REACTOR_COLD", "nuclear", 30.0, True, False, "Intel Doc: Acrostic"),
+            
+            # ═══════════════════════════════════════════════════════════════
+            # IMAGE TAUNT CODES (hidden in ComfyUI-generated images on lab PCs)
+            # ═══════════════════════════════════════════════════════════════
+            Password("BANKRUPT", "financial", 10.0, True, False, "Image Taunt: Financial"),
+            Password("SILENCE", "telecom", 10.0, True, False, "Image Taunt: Telecom"),
+            Password("BLACKOUT", "power", 10.0, True, False, "Image Taunt: Power"),
+            Password("POISONED", "water", 10.0, True, False, "Image Taunt: Water"),
+            Password("DERAILED", "transport", 10.0, True, False, "Image Taunt: Transport"),
+            Password("FLATLINE", "healthcare", 10.0, True, False, "Image Taunt: Healthcare"),
+            Password("EXPOSED", "government", 10.0, True, False, "Image Taunt: Government"),
+            Password("HELPLESS", "emergency", 10.0, True, False, "Image Taunt: Emergency"),
+            Password("BLINDED", "satellite", 10.0, True, False, "Image Taunt: Satellite"),
+            Password("STARVING", "supply", 10.0, True, False, "Image Taunt: Supply"),
+            Password("DECEIVED", "media", 10.0, True, False, "Image Taunt: Media"),
+            Password("MELTDOWN", "nuclear", 10.0, True, False, "Image Taunt: Nuclear"),
             
             # ═══════════════════════════════════════════════════════════════
             # SPECIAL CODES (master overrides)
@@ -197,6 +266,8 @@ class GameState:
     def try_password(self, code: str) -> dict:
         """Attempt to use a password to reduce compromise."""
         code = code.upper().strip()
+        # Accept both / and _ as word separators (Morse code uses /)
+        code = code.replace('/', '_')
         
         if code not in self.passwords:
             return {
@@ -242,6 +313,27 @@ class GameState:
         
         password.used = True
         self._update_global_threat()
+        
+        # Log the activity
+        if password.domain_id:
+            sector_name = self.domains[password.domain_id].name if password.domain_id in self.domains else password.domain_id
+            self.log_activity(
+                source="security_code",
+                action_type="sector_reduction",
+                details=f"-{password.reduction_percent}% to {sector_name}",
+                amount=-password.reduction_percent,
+                sector=password.domain_id,
+                code_or_riddle=code
+            )
+        else:
+            self.log_activity(
+                source="security_code",
+                action_type="all_reduction",
+                details=f"-{password.reduction_percent}% to ALL sectors",
+                amount=-password.reduction_percent,
+                sector="all",
+                code_or_riddle=code
+            )
         
         return {
             "success": True,

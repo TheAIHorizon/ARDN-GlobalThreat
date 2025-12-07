@@ -31,7 +31,7 @@ const useEnableScroll = () => {
 // SECTION 1: SECURITY CODES (entered in "Enter Security Code" field)
 // ═══════════════════════════════════════════════════════════════════════════
 const SECURITY_CODES = [
-  { code: 'VAULT_OPEN', sector: 'Financial', reduction: '15%', source: 'Intel Doc - MD5 Hash' },
+  { code: 'SWORDFISH', sector: 'Financial', reduction: '15%', source: 'Intel Doc - MD5 Hash' },
   { code: 'SIGNAL_CLEAR', sector: 'Telecom', reduction: '15%', source: 'Intel Doc - Base64' },
   { code: 'GRID_ISOLATE', sector: 'Power', reduction: '20%', source: 'Intel Doc - Hex Dump' },
   { code: 'AQUA_SAFE', sector: 'Water', reduction: '20%', source: 'Intel Doc - Elements' },

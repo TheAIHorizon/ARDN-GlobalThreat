@@ -117,10 +117,25 @@ docker exec -it ardn-ollama ollama pull huihui_ai/qwen3-abliterated:8b
 - **START/STOP/RESET** - Control game state
 - **Score Controls** - +1/-1 buttons for team score
 - **ComfyUI Controls** - Trigger AI-generated images
+- **📊 Activity Log** - Track all point/percentage reductions
 - **🧪 Quick Tests** - Individual test buttons:
   - **🎤 TEST VOICE** - Play a TTS voice taunt
   - **🖼 TEST IMAGE** - Generate a ComfyUI image
   - **📊 CHECK STATUS** - Show TTS and ComfyUI connection status
+
+### Activity Log
+
+The admin panel includes a comprehensive **Activity Log** that tracks every time points or percentages are reduced:
+
+| Source | Icon | Description |
+|--------|------|-------------|
+| Security Code | 🔐 | Player entered a valid code |
+| Chat Challenge | 💬 | Player answered a riddle correctly |
+| Scorecard | 📋 | GM checked an achievement box |
+
+Each entry shows: **Time**, **Source**, **Action Type**, **Details**, and **Code/Riddle Used**
+
+The log keeps the last 100 entries and can be cleared via the admin panel or API.
 
 ### Student Scorecard (`/scorecard`)
 
@@ -208,6 +223,9 @@ curl -X POST http://localhost:8333/api/hint/send \
 | GET | `/api/comfyui/status` | ComfyUI status |
 | POST | `/api/comfyui/config` | Configure ComfyUI |
 | POST | `/api/comfyui/generate` | Generate image |
+| GET | `/api/activity-log` | Get activity log |
+| DELETE | `/api/activity-log` | Clear activity log |
+| POST | `/api/activity-log/scorecard` | Log scorecard activity |
 
 ### WebSocket Endpoints
 

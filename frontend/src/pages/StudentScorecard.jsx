@@ -117,6 +117,20 @@ function StudentScorecard() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ amount: threatChange })
         }).catch(() => {})  // Silently fail if backend not running
+        
+        // Log to activity log when achievement is checked ON
+        if (nowChecked) {
+          const studentName = `${student.firstName} ${student.lastName}`.trim() || `Student ${studentId.replace('student_', '')}`
+          fetch(`${API_BASE}/api/activity-log/scorecard`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              student_name: studentName,
+              achievement: column.name,
+              points: pointValue
+            })
+          }).catch(() => {})  // Silently fail if backend not running
+        }
       }
       
       return prev.map(s => {

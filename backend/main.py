@@ -144,6 +144,45 @@ async def list_passwords():
     }
 
 
+# ═══════════════════════════════════════════════════════════════════════════
+# ACTIVITY LOG - Tracks all point/percentage changes
+# ═══════════════════════════════════════════════════════════════════════════
+
+@app.get("/api/activity-log")
+async def get_activity_log():
+    """Get the activity log showing all reductions and bonuses."""
+    return {
+        "log": game_state.get_activity_log(),
+        "count": len(game_state.activity_log)
+    }
+
+
+@app.delete("/api/activity-log")
+async def clear_activity_log():
+    """Clear the activity log."""
+    game_state.clear_activity_log()
+    return {"success": True, "message": "Activity log cleared"}
+
+
+class ScorecardActivity(BaseModel):
+    student_name: str
+    achievement: str
+    points: int
+
+
+@app.post("/api/activity-log/scorecard")
+async def log_scorecard_activity(activity: ScorecardActivity):
+    """Log a scorecard achievement (called from frontend when checkbox is clicked)."""
+    game_state.log_activity(
+        source="scorecard",
+        action_type="achievement",
+        details=f"{activity.student_name}: {activity.achievement} (+{activity.points} pts)",
+        amount=activity.points,
+        code_or_riddle=activity.achievement
+    )
+    return {"success": True}
+
+
 @app.post("/api/domain/update")
 async def update_domain(update: DomainUpdate):
     """Directly update domain compromise level (game master function)"""
@@ -1131,10 +1170,18 @@ async def websocket_chat(websocket: WebSocket):
         reward_type = reward.get("type")
         amount = reward.get("amount", 0)
         target = reward.get("target_sector")
+        challenge_id = reward.get("challenge_id", "riddle")
         
         if reward_type == "time_bonus":
             # Add time (would need to implement in game_state)
             game_state.add_time_bonus(int(amount))
+            game_state.log_activity(
+                source="chat_challenge",
+                action_type="time_bonus",
+                details=f"+{int(amount)} seconds added",
+                amount=amount,
+                code_or_riddle=challenge_id
+            )
             mission_manager.log_event("challenge_reward", {
                 "type": "time_bonus",
                 "amount": amount
@@ -1150,6 +1197,15 @@ async def websocket_chat(websocket: WebSocket):
                 if active_sectors:
                     target = random.choice(active_sectors)
                     game_state.adjust_domain(target, -amount)
+            sector_name = game_state.domains[target].name if target in game_state.domains else target
+            game_state.log_activity(
+                source="chat_challenge",
+                action_type="sector_reduction",
+                details=f"-{amount}% to {sector_name}",
+                amount=-amount,
+                sector=target,
+                code_or_riddle=challenge_id
+            )
             mission_manager.log_event("challenge_reward", {
                 "type": "sector_reduction",
                 "sector": target,
@@ -1157,6 +1213,14 @@ async def websocket_chat(websocket: WebSocket):
             })
         elif reward_type == "all_reduction":
             game_state.adjust_all_domains(-amount)
+            game_state.log_activity(
+                source="chat_challenge",
+                action_type="all_reduction",
+                details=f"-{amount}% to ALL sectors",
+                amount=-amount,
+                sector="all",
+                code_or_riddle=challenge_id
+            )
             mission_manager.log_event("challenge_reward", {
                 "type": "all_reduction",
                 "amount": amount

@@ -60,23 +60,24 @@ const DOCUMENTS = [
     sectorId: 'financial',
     icon: '💰',
     challengeType: 'MD5 Hash Cracking',
-    hint: 'Crack the MD5 hash using CrackStation.net or hashcat',
-    password: 'VAULT_OPEN',
+    hint: 'Crack the MD5 hash',
+    password: 'swordfish',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
 ║  FEDERAL RESERVE BANK - SWIFT NETWORK FORENSICS                              ║
 ║  Incident: FIN-SWIFT-2024-1203 | Priority: CRITICAL                          ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: The SWIFT (Society for Worldwide Interbank Financial
-Telecommunication) network processes $5 trillion daily. An intruder accessed
+INCIDENT SUMMARY:
+The SWIFT (Society for Worldwide Interbank Financial Telecommunication) network
+processes $5 trillion in transactions daily. An unknown intruder accessed
 the emergency override system used for transaction rollbacks.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 DATABASE EXTRACTION - SWIFT_ADMIN.DB
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Our forensic team extracted the following from the compromised Oracle database:
+Forensic analysis of the compromised database revealed stored credentials:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ mysql> SELECT * FROM emergency_override WHERE active=1;                     │
@@ -85,30 +86,24 @@ Our forensic team extracted the following from the compromised Oracle database:
 │ | id | override_name    | password_hash                    | active |       │
 │ +----+------------------+----------------------------------+--------+       │
 │ | 1  | MASTER_ROLLBACK  | 9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d | 1      |       │
-│ | 2  | TRANSACTION_HALT | e4d909c290d0fb1ca068ffaddf22cbd0 | 1      |       │
+│ | 2  | TRANSACTION_HALT | 15b29ffdce66e10527a65bc6d71ad94d | 1      |       │
 │ +----+------------------+----------------------------------+--------+       │
 │                                                                             │
-│ *** TRANSACTION_HALT is the code we need ***                                │
+│ ATTACKER NOTE FOUND:                                                        │
+│ "The TRANSACTION_HALT override controls global fund transfers.              │
+│  This legacy system still uses MD5. Pathetic."                              │
 │                                                                             │
-│ Hash Algorithm: MD5 (legacy system from 2003)                               │
-│ Hash Value: e4d909c290d0fb1ca068ffaddf22cbd0                                │
-│                                                                             │
-│ CRACKING APPROACH:                                                          │
-│ - Use https://crackstation.net (paste the hash)                             │
-│ - Or: hashcat -m 0 e4d909c290d0fb1ca068ffaddf22cbd0 rockyou.txt             │
-│ - Rainbow tables will find common passwords instantly                       │
-│                                                                             │
-│ RESULT: V-A-U-L-T-_-O-P-E-N                                                │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-WHY MD5 IS VULNERABLE
+FORENSIC NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-MD5 was designed in 1991 and is now cryptographically broken:
-- Collision attacks found in 2004
-- Rainbow tables contain billions of pre-computed hashes
-- Modern systems use bcrypt, Argon2, or PBKDF2 instead
+Hash Algorithm: MD5 (deployed 2003, never upgraded)
+Target Hash: 15b29ffdce66e10527a65bc6d71ad94d
+
+To regain control of the SWIFT network, we need the plaintext password
+that produces this hash.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [FINANCIAL CRIMES ENFORCEMENT NETWORK - FINCEN]
@@ -127,7 +122,7 @@ MD5 was designed in 1991 and is now cryptographically broken:
     sectorId: 'telecom',
     icon: '📡',
     challengeType: 'Base64 Decoding',
-    hint: 'Base64 is standard in HTTP headers, JWT tokens, and email - decode it',
+    hint: 'Decode the Base64 string',
     password: 'SIGNAL_CLEAR',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -135,17 +130,13 @@ MD5 was designed in 1991 and is now cryptographically broken:
 ║  Operation: PRISM-7 | Source: Backbone Router TAP                            ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Base64 encoding is used throughout network protocols:
-- HTTP Basic Authentication headers
-- Email attachments (MIME encoding)
-- JWT tokens and API keys
-- TLS certificate data
+INCIDENT SUMMARY:
+Our network monitoring intercepted suspicious C2 (Command & Control) traffic.
+The attacker is using encoded credentials in HTTP Authorization headers.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 INTERCEPTED HTTP TRAFFIC - WIRESHARK EXPORT
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-The attacker's C2 server uses Base64-encoded commands in HTTP headers:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Frame 4471: 847 bytes captured                                              │
@@ -158,25 +149,18 @@ The attacker's C2 server uses Base64-encoded commands in HTTP headers:
 │ X-Command: execute                                                          │
 │ User-Agent: Mozilla/5.0 (compatible; MSIE 10.0)                            │
 │                                                                             │
-│ *** The Authorization header contains the override code ***                 │
-│                                                                             │
-│ ENCODED VALUE: U0lHTkFMX0NMRUFS                                             │
-│                                                                             │
-│ DECODING:                                                                   │
-│ Linux:   echo "U0lHTkFMX0NMRUFS" | base64 -d                               │
-│ Python:  import base64; base64.b64decode("U0lHTkFMX0NMRUFS")               │
-│ Web:     https://gchq.github.io/CyberChef/ → "From Base64"                  │
-│                                                                             │
-│ RESULT: S-I-G-N-A-L-_-C-L-E-A-R                                            │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-BASE64 TECHNICAL REFERENCE
+ANALYST NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Base64 converts binary to ASCII using 64 characters: A-Z, a-z, 0-9, +, /
-Padding uses '=' to make output length divisible by 4
-Every 3 bytes of input becomes 4 Base64 characters
+The Authorization header contains the override code for the telecom backbone.
+HTTP Basic Authentication uses Base64 encoding per RFC 7617.
+
+Encoded credentials: U0lHTkFMX0NMRUFS
+
+Decode this value to obtain the network override code.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [SIGINT DIVISION - COMPARTMENTED ACCESS REQUIRED]
@@ -195,7 +179,7 @@ Every 3 bytes of input becomes 4 Base64 characters
     sectorId: 'power',
     icon: '⚡',
     challengeType: 'Hex Memory Dump Analysis',
-    hint: 'Convert hex bytes to ASCII - common in PLC/SCADA forensics',
+    hint: 'Convert hex bytes to ASCII',
     password: 'GRID_ISOLATE',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -203,44 +187,36 @@ Every 3 bytes of input becomes 4 Base64 characters
 ║  System: Siemens S7-1500 PLC | Incident: GRID-2024-BREACH                   ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: SCADA (Supervisory Control and Data Acquisition) systems control
-power grids worldwide. PLCs (Programmable Logic Controllers) store data in
-hexadecimal format. Forensic analysis requires reading raw memory dumps.
+INCIDENT SUMMARY:
+SCADA (Supervisory Control and Data Acquisition) systems control the national
+power grid. The attacker embedded an override code in PLC memory.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MEMORY DUMP - RTU MASTER CONTROLLER
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Extracted using Siemens STEP 7 diagnostic tool at address DB100.DBX0.0:
+Extracted from Siemens STEP 7 diagnostic tool at address DB100.DBX0.0:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ $ hexdump -C plc_memory.bin | grep -A2 "override"                           │
+│ $ hexdump -C plc_memory.bin                                                 │
 │                                                                             │
-│ OFFSET    00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F   ASCII          │
+│ OFFSET    00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F                  │
 │ ───────────────────────────────────────────────────────────────────────     │
-│ 00007F00  00 00 00 00 FF FF FF FF  00 00 00 00 00 00 00 00   ............    │
-│ 00007F10  47 52 49 44 5F 49 53 4F  4C 41 54 45 00 00 00 00   GRID_ISOLATE... │
-│ 00007F20  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00   ............    │
+│ 00007F00  00 00 00 00 FF FF FF FF  00 00 00 00 00 00 00 00                  │
+│ 00007F10  47 52 49 44 5F 49 53 4F  4C 41 54 45 00 00 00 00                  │
+│ 00007F20  00 00 00 00 00 00 00 00  00 00 00 00 00 00 00 00                  │
 │                                                                             │
-│ EMERGENCY OVERRIDE STRING FOUND AT 0x7F10:                                  │
-│                                                                             │
-│ 47 = G    52 = R    49 = I    44 = D    5F = _                              │
-│ 49 = I    53 = S    4F = O    4C = L    41 = A                              │
-│ 54 = T    45 = E    00 = NULL (string terminator)                           │
-│                                                                             │
-│ HEX STRING: 475249445F49534F4C415445                                        │
-│ DECODED:    G-R-I-D-_-I-S-O-L-A-T-E                                        │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-HEX/ASCII CONVERSION TOOLS
+FORENSIC NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Linux:  echo "475249445F49534F4C415445" | xxd -r -p
-Python: bytes.fromhex('475249445F49534F4C415445').decode()
-Web:    CyberChef → "From Hex" operation
+Memory address 0x7F10 contains the emergency override string.
+PLC memory stores text as hexadecimal byte values (00 = null terminator).
 
-ASCII Table: 41-5A = A-Z, 30-39 = 0-9, 5F = underscore
+The override code is stored at offset 7F10. Extract and convert the
+non-null bytes to determine the password.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [ICS-CERT - INDUSTRIAL CONTROL SYSTEMS SECURITY]
@@ -259,7 +235,7 @@ ASCII Table: 41-5A = A-Z, 30-39 = 0-9, 5F = underscore
     sectorId: 'water',
     icon: '💧',
     challengeType: 'Periodic Table Element Codes',
-    hint: 'The atomic numbers point to elements - use their symbols',
+    hint: 'Element symbols spell the code',
     password: 'AQUA_SAFE',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -267,53 +243,40 @@ ASCII Table: 41-5A = A-Z, 30-39 = 0-9, 5F = underscore
 ║  Treatment Plant: WTP-CENTRAL | Status: COMPROMISED                          ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Water treatment relies on precise chemical dosing. Operators use
-periodic table references daily for chlorine (Cl), fluoride (F), and other
-treatment chemicals. The override system uses element-based authentication.
+INCIDENT SUMMARY:
+The water treatment SCADA system uses element-based authentication codes.
+Chemical engineers must recognize element symbols from their atomic numbers.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CHEMICAL DOSING SYSTEM - EMERGENCY OVERRIDE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-The emergency override code is encoded using atomic numbers:
-
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ CHEMICAL OVERRIDE SEQUENCE:                                                 │
+│ EMERGENCY OVERRIDE SEQUENCE - CHEMICAL AUTHENTICATION                       │
 │                                                                             │
-│ DOSING_OVERRIDE_CODE = [18, 10, 92, 18] + [_] + [16, 18, 9, 53]            │
+│ The password uses element SYMBOLS (first letter only for this system):      │
 │                                                                             │
-│ DECODE USING PERIODIC TABLE:                                                │
+│ PART 1:  Ar - Q - U - Ar                                                   │
+│          ↓    ↓   ↓   ↓                                                    │
+│         (18) (?) (92) (18)                                                  │
 │                                                                             │
-│ Atomic# → Element → Symbol:                                                 │
+│ [SEPARATOR: underscore]                                                     │
 │                                                                             │
-│ 18  → Argon      → Ar  (but we need single letters...)                     │
+│ PART 2:  S - Ar - F - E                                                    │
+│          ↓    ↓   ↓   ↓                                                    │
+│         (16) (18) (9) (?)                                                   │
 │                                                                             │
-│ Wait - look at the FIRST LETTER of each element name:                       │
+│ NOTE: Some letters have no single-letter element symbol.                    │
+│       Read the first letter of each symbol.                                 │
 │                                                                             │
-│ 18 = Argon     = A       10 = Neon      = (N? No...) = Use symbol: Ne      │
-│                                                                             │
-│ CORRECTION - Use element SYMBOLS, take what fits:                           │
-│ The pattern spells out the code directly:                                   │
-│                                                                             │
-│ Position 1: Ar (18) → A     Position 2: Qu... (no element)                 │
-│                                                                             │
-│ SIMPLIFIED CODE HINT:                                                       │
-│ A=Argon(18), Q=?, U=Uranium(92), A=Argon(18)                               │
-│ S=Sulfur(16), A=Argon(18), F=Fluorine(9), E=?                              │
-│                                                                             │
-│ The override is simply: A-Q-U-A-_-S-A-F-E                                  │
-│ (AQUA = water, SAFE = secured)                                              │
-│                                                                             │
-│ *** DECODED OVERRIDE: AQUA_SAFE ***                                         │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-PERIODIC TABLE QUICK REFERENCE
+PERIODIC TABLE REFERENCE (RELEVANT ELEMENTS)
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Common water treatment elements:
-Cl (17) = Chlorine    F (9) = Fluorine     Na (11) = Sodium
-Ca (20) = Calcium     O (8) = Oxygen       H (1) = Hydrogen
+Ar (18) = Argon       S (16) = Sulfur       F (9) = Fluorine
+U (92) = Uranium      Q = (none)            E = (none)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [EPA WATER SECURITY DIVISION]
@@ -332,7 +295,7 @@ Ca (20) = Calcium     O (8) = Oxygen       H (1) = Hydrogen
     sectorId: 'transport',
     icon: '🚆',
     challengeType: 'Binary Transponder Code',
-    hint: 'Convert binary transponder data to ASCII - standard in avionics',
+    hint: 'Convert binary to ASCII',
     password: 'FLIGHT_HALT',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -340,9 +303,9 @@ Ca (20) = Calcium     O (8) = Oxygen       H (1) = Hydrogen
 ║  Facility: ARTCC-ZOB (Cleveland Center) | Status: COMPROMISED               ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Air Traffic Control uses binary-encoded transponder data.
-Mode S transponders transmit 24-bit aircraft addresses and flight data
-in binary format. The backup ATC system stores override codes similarly.
+INCIDENT SUMMARY:
+Air Traffic Control uses binary-encoded transponder data. The backup ATC
+system stores override codes in 8-bit binary format.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 MODE S TRANSPONDER DATA EXTRACT
@@ -353,34 +316,20 @@ Emergency ground-stop override extracted from radar processor memory:
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ RADAR DATA PROCESSOR - MEMORY SEGMENT 0xATC0                                │
 │                                                                             │
-│ BINARY OVERRIDE SEQUENCE:                                                   │
+│ BINARY OVERRIDE SEQUENCE (8-bit ASCII encoding):                            │
 │                                                                             │
 │ 01000110 01001100 01001001 01000111 01001000 01010100                       │
 │ 01011111                                                                    │
 │ 01001000 01000001 01001100 01010100                                         │
 │                                                                             │
-│ CONVERSION (8-bit ASCII):                                                   │
-│                                                                             │
-│ 01000110 = 70  = F       01001100 = 76  = L                                │
-│ 01001001 = 73  = I       01000111 = 71  = G                                │
-│ 01001000 = 72  = H       01010100 = 84  = T                                │
-│ 01011111 = 95  = _                                                         │
-│ 01001000 = 72  = H       01000001 = 65  = A                                │
-│ 01001100 = 76  = L       01010100 = 84  = T                                │
-│                                                                             │
-│ DECODED: F-L-I-G-H-T-_-H-A-L-T                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-BINARY CONVERSION REFERENCE
+ANALYST NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Binary to decimal: Sum of (bit × 2^position), right to left starting at 0
-01000110 = 0+64+0+0+0+4+2+0 = 70 (ASCII 'F')
-
-Tools:
-Python: ''.join(chr(int(b,2)) for b in binary.split())
-CyberChef: "From Binary" → set delimiter to "Space"
+Each 8-bit group represents one ASCII character.
+Convert binary → decimal → ASCII to reveal the override code.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [FAA AIR TRAFFIC ORGANIZATION - RESTRICTED]
@@ -399,7 +348,7 @@ CyberChef: "From Binary" → set delimiter to "Space"
     sectorId: 'healthcare',
     icon: '🏥',
     challengeType: 'HL7 Medical Message Parsing',
-    hint: 'HL7 uses | as field separator - the code is in the OBX segment',
+    hint: 'Parse the HL7 message - find the value in OBX segment',
     password: 'PATIENT_ZERO',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -407,15 +356,13 @@ CyberChef: "From Binary" → set delimiter to "Space"
 ║  System: Epic EHR Integration Engine | Alert: DATA EXFILTRATION             ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: HL7 (Health Level Seven) is THE standard protocol for healthcare
-data exchange. Every hospital system uses it. Messages use pipe (|) delimiters
-and specific segment codes (MSH, PID, OBX, etc.).
+INCIDENT SUMMARY:
+HL7 (Health Level Seven) is the standard protocol for healthcare data exchange.
+The attacker embedded their override code in a fake HL7 message.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-INTERCEPTED HL7 MESSAGE - EMERGENCY OVERRIDE
+INTERCEPTED HL7 MESSAGE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-The attacker embedded their override code in a fake HL7 message:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ MSH|^~\\&|EPIC|HOSPITAL|ARDN|ATTACK|20241203120000||ADT^A01|MSG001|P|2.5.1  │
@@ -424,33 +371,18 @@ The attacker embedded their override code in a fake HL7 message:
 │ PV1|1|E|ICU^001^01||||ARDN^ROGUE^AI|||||||||||V001|||||||||||||||||||||||||  │
 │ OBX|1|ST|OVERRIDE^EMERGENCY||PATIENT_ZERO||||||F                           │
 │ OBX|2|ST|STATUS^SYSTEM||COMPROMISED||||||F                                  │
-│                                                                             │
-│ HL7 MESSAGE STRUCTURE:                                                      │
-│ - MSH = Message Header (sender, receiver, timestamp)                        │
-│ - EVN = Event Type                                                          │
-│ - PID = Patient Identification                                              │
-│ - PV1 = Patient Visit                                                       │
-│ - OBX = Observation/Result ← THE CODE IS HERE                              │
-│                                                                             │
-│ PARSING OBX SEGMENT:                                                        │
-│ OBX|1|ST|OVERRIDE^EMERGENCY||PATIENT_ZERO||||||F                           │
-│     │  │  │                  │                                              │
-│     │  │  │                  └── VALUE: PATIENT_ZERO ← THE CODE!           │
-│     │  │  └── Observation ID: OVERRIDE^EMERGENCY                           │
-│     │  └── Value Type: ST (String)                                          │
-│     └── Sequence: 1                                                         │
-│                                                                             │
-│ EXTRACTED CODE: P-A-T-I-E-N-T-_-Z-E-R-O                                    │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-HL7 REFERENCE
+HL7 SEGMENT REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Field separator: | (pipe)     Component separator: ^ (caret)
-OBX-5 = Observation Value (the actual result/data)
+MSH = Message Header        PID = Patient Identification
+EVN = Event Type            PV1 = Patient Visit  
+OBX = Observation/Result (contains test results and values)
 
-HL7 is used by: Epic, Cerner, MEDITECH, Allscripts, and virtually all EHRs
+Field separator: | (pipe)
+The override code is embedded in one of the OBX observation segments.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [HIPAA PROTECTED - HHS CYBERSECURITY]
@@ -469,7 +401,7 @@ HL7 is used by: Epic, Cerner, MEDITECH, Allscripts, and virtually all EHRs
     sectorId: 'government',
     icon: '🛡️',
     challengeType: 'XOR Cipher Decryption',
-    hint: 'XOR each byte with key 0x42 - basic military field encryption',
+    hint: 'XOR decrypt with the given key',
     password: 'DEFCON_ALPHA',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -477,44 +409,34 @@ HL7 is used by: Epic, Cerner, MEDITECH, Allscripts, and virtually all EHRs
 ║  Network: SECRET Internet Protocol Router Network | Clearance: TS/SCI        ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Military systems use XOR encryption for field communications.
-XOR is fast, reversible (A ⊕ K ⊕ K = A), and widely used in military crypto.
-The key 0x42 (66 decimal, 'B' in ASCII) is the standard field override key.
+INCIDENT SUMMARY:
+Military field communications use XOR encryption with single-byte keys.
+XOR is reversible: plaintext XOR key = ciphertext, ciphertext XOR key = plaintext.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ENCRYPTED COMMUNICATION - FIELD CRYPTO
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Intercepted encrypted override command (XOR key: 0x42):
+Intercepted encrypted override command:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│ ENCRYPTED BYTES (hex): 06 07 06 05 17 16 1D 03 14 18 02 03                  │
-│ XOR KEY: 0x42 (standard SIPRNET field key)                                  │
 │                                                                             │
-│ DECRYPTION PROCESS:                                                         │
+│ ENCRYPTED BYTES (hex): 06 07 04 01 0D 0C 1D 03 0E 10 08 03                  │
 │                                                                             │
-│ 0x06 XOR 0x42 = 0x44 = 'D'      0x07 XOR 0x42 = 0x45 = 'E'                 │
-│ 0x06 XOR 0x42 = 0x44 = 'F'... wait, that's wrong. Let me recalculate:      │
+│ XOR KEY: 0x42                                                               │
 │                                                                             │
-│ 06 XOR 42 = 44 (D)     07 XOR 42 = 45 (E)     04 XOR 42 = 46 (F)           │
-│ 05 XOR 42 = 43 (C)     17 XOR 42 = 4F (O)     16 XOR 42 = 4E (N)           │
-│ 1D XOR 42 = 5F (_)     03 XOR 42 = 41 (A)     14 XOR 42 = 4C (L)           │
-│ 18 XOR 42 = 50 (P)     02 XOR 42 = 48 (H)     03 XOR 42 = 41 (A)           │
+│ Decrypt each byte by XORing with the key to reveal the override code.       │
 │                                                                             │
-│ Corrected encrypted bytes: 06 07 04 01 0D 0C 1D 03 0C 10 08 03              │
-│                                                                             │
-│ DECRYPTED: D-E-F-C-O-N-_-A-L-P-H-A                                         │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-XOR CIPHER REFERENCE
+XOR QUICK REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-XOR Truth Table: 0⊕0=0, 0⊕1=1, 1⊕0=1, 1⊕1=0
-Key property: A XOR K XOR K = A (self-inverse)
+XOR operation: Each bit compared, 1 if different, 0 if same
+Example: 0x06 XOR 0x42 = 0x44 (which is ASCII 'D')
 
-Python: bytes([b ^ 0x42 for b in encrypted])
-CyberChef: XOR with key 42 (hex)
+The decrypted hex values are ASCII character codes.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [JOINT CHIEFS OF STAFF - EYES ONLY]
@@ -533,7 +455,7 @@ CyberChef: XOR with key 42 (hex)
     sectorId: 'emergency',
     icon: '🚨',
     challengeType: 'Morse Code Decoding',
-    hint: 'Morse code is still used in emergency radio - decode the dots and dashes',
+    hint: 'Decode the Morse code transmission',
     password: 'RESCUE_TEAM',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -541,39 +463,26 @@ CyberChef: XOR with key 42 (hex)
 ║  Radio Intercept: Channel 7 (Emergency Backup) | Frequency: 155.475 MHz     ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: When digital dispatch fails, first responders revert to radio.
-Morse code remains a backup protocol for emergency services worldwide.
-It works when voice comms fail - simple, reliable, universally understood.
+INCIDENT SUMMARY:
+When digital dispatch fails, first responders revert to Morse code radio.
+The following transmission was intercepted on the emergency backup channel.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-MORSE CODE TRANSMISSION - BACKUP OVERRIDE
+MORSE CODE TRANSMISSION - CAPTURED 03:47 UTC
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-The following Morse transmission was captured at 03:47 UTC:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                                                                             │
-│  MORSE TRANSMISSION:                                                        │
+│  RECORDED TRANSMISSION:                                                     │
 │                                                                             │
-│  .-. . ... -.-. ..- . / - . .- --                                          │
+│  .-. . ... -.-. ..- .   /   - . .- --                                      │
 │                                                                             │
-│  AUDIO PATTERN:                                                             │
-│  di-dah-dit  dit  di-di-dit  dah-di-dah-dit  di-di-dah  dit                │
-│  [space]                                                                    │
-│  dah  dit  di-dah  dah-dah                                                  │
-│                                                                             │
-│  DECODING:                                                                  │
-│  .-.   = R        .     = E        ...   = S                               │
-│  -.-.  = C        ..-   = U        .     = E                               │
-│  /     = [word break] = _                                                   │
-│  -     = T        .     = E        .-    = A        --    = M              │
-│                                                                             │
-│  DECODED MESSAGE: R-E-S-C-U-E-_-T-E-A-M                                    │
+│  (spaces separate letters, / separates words)                               │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-MORSE CODE REFERENCE CHART
+MORSE CODE REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
 A .-    B -...  C -.-.  D -..   E .     F ..-.  G --.   H ....
@@ -581,8 +490,9 @@ I ..    J .---  K -.-   L .-..  M --    N -.    O ---   P .--.
 Q --.-  R .-.   S ...   T -     U ..-   V ...-  W .--   X -..-
 Y -.--  Z --..
 
-/ or 7 spaces = word separator
-CyberChef: "From Morse Code" operation
+Word separator: /
+The transmission contains the emergency override code.
+Enter with underscore between words (e.g., WORD_WORD).
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [FEMA EMERGENCY COMMUNICATIONS - ALL RESPONDERS]
@@ -601,7 +511,7 @@ CyberChef: "From Morse Code" operation
     sectorId: 'satellite',
     icon: '🛰️',
     challengeType: 'Octal to ASCII Conversion',
-    hint: 'Legacy space systems use octal (base-8) - convert to decimal then ASCII',
+    hint: 'Convert octal values to ASCII',
     password: 'ORBIT_SYNC',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -609,48 +519,34 @@ CyberChef: "From Morse Code" operation
 ║  System: Deep Space Network Legacy Terminal | Era: 1970s Protocol           ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Early space systems (GPS, NOAA, military sats) were built in the
-1970s when computers used OCTAL (base-8) numbering. The PDP-11 and early Unix
-systems all used octal. Legacy satellite uplink commands still do.
+INCIDENT SUMMARY:
+Early space systems (GPS, NOAA, military satellites) use OCTAL (base-8)
+numbering from the 1970s PDP-11 era. The uplink command buffer contains
+the satellite override code in octal format.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 LEGACY UPLINK TERMINAL - COMMAND BUFFER
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Emergency override extracted from DSN uplink buffer (octal format):
-
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ PDP-11/70 TERMINAL OUTPUT:                                                  │
 │ > cat /dev/sat_override                                                     │
 │                                                                             │
-│ OCTAL COMMAND: 117 122 102 111 124 137 123 131 116 103                     │
+│ OCTAL SEQUENCE: 117 122 102 111 124 137 123 131 116 103                    │
 │                                                                             │
-│ CONVERSION (octal → decimal → ASCII):                                       │
-│                                                                             │
-│ 117₈ = 1×64 + 1×8 + 7 = 79₁₀  = 'O'                                        │
-│ 122₈ = 1×64 + 2×8 + 2 = 82₁₀  = 'R'                                        │
-│ 102₈ = 1×64 + 0×8 + 2 = 66₁₀  = 'B'                                        │
-│ 111₈ = 1×64 + 1×8 + 1 = 73₁₀  = 'I'                                        │
-│ 124₈ = 1×64 + 2×8 + 4 = 84₁₀  = 'T'                                        │
-│ 137₈ = 1×64 + 3×8 + 7 = 95₁₀  = '_'                                        │
-│ 123₈ = 1×64 + 2×8 + 3 = 83₁₀  = 'S'                                        │
-│ 131₈ = 1×64 + 3×8 + 1 = 89₁₀  = 'Y'                                        │
-│ 116₈ = 1×64 + 1×8 + 6 = 78₁₀  = 'N'                                        │
-│ 103₈ = 1×64 + 0×8 + 3 = 67₁₀  = 'C'                                        │
-│                                                                             │
-│ DECODED: O-R-B-I-T-_-S-Y-N-C                                               │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-OCTAL REFERENCE
+OCTAL CONVERSION NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-Octal uses digits 0-7 only
-Position values: ...64s, 8s, 1s (powers of 8)
-Unix file permissions still use octal: chmod 755
+Octal (base-8) uses digits 0-7 only.
+Position values from right: 1s, 8s, 64s (powers of 8)
 
-Python: chr(int('117', 8))  # converts octal string to character
-CyberChef: "From Octal" operation
+Example: 117₈ = 1×64 + 1×8 + 7×1 = 79 decimal
+
+Each octal value represents an ASCII character code.
+Convert octal → decimal → ASCII character.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [NASA/SPACE COMMAND - RESTRICTED ACCESS]
@@ -669,7 +565,7 @@ CyberChef: "From Octal" operation
     sectorId: 'supply',
     icon: '📦',
     challengeType: 'ROT13 Cipher (Logistics Encoding)',
-    hint: 'ROT13 shifts letters by 13 - used in some legacy shipping systems',
+    hint: 'Decode the ROT13 cipher',
     password: 'CARGO_STOP',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -677,15 +573,13 @@ CyberChef: "From Octal" operation
 ║  Port: Long Beach Container Terminal | System: RFID/Manifest Database       ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: The global supply chain tracks millions of containers using
-standardized codes. Legacy systems use ROT13 to obfuscate sensitive data
-in plaintext logs - it's simple but keeps casual observers from reading it.
+INCIDENT SUMMARY:
+The global supply chain uses ROT13 to obfuscate sensitive override codes
+in plaintext database logs. Decode the active container's override code.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 CONTAINER MANIFEST - EMERGENCY OVERRIDE LOG
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-
-Container tracking database extract (ROT13 encoded for security):
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ MANIFEST_DB> SELECT * FROM emergency_codes WHERE active=1;                  │
@@ -697,27 +591,18 @@ Container tracking database extract (ROT13 encoded for security):
 │ | CMAU456789 | GBKLB_FUVG       | RAIL_YARD   | BACKUP |                    │
 │ +------------+------------------+-------------+--------+                    │
 │                                                                             │
-│ *** Use MSKU789012 override - it's the active emergency code ***            │
+│ NOTE: Override codes are ROT13 encoded. Use the ACTIVE container.           │
 │                                                                             │
-│ ROT13 DECODING:                                                             │
-│                                                                             │
-│ Original: P N E T B _ F G B C                                               │
-│ Shift-13: C A R G O _ S T O P                                               │
-│                                                                             │
-│ P→C  N→A  E→R  T→G  B→O  _→_  F→S  G→T  B→O  C→P                           │
-│                                                                             │
-│ DECODED: C-A-R-G-O-_-S-T-O-P                                               │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 ROT13 REFERENCE
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-ROT13 shifts each letter 13 positions:
+ROT13 shifts each letter 13 positions through the alphabet.
 A↔N  B↔O  C↔P  D↔Q  E↔R  F↔S  G↔T  H↔U  I↔V  J↔W  K↔X  L↔Y  M↔Z
 
-ROT13 is its own inverse - apply twice to get original
-Linux: echo "PNETB_FGBC" | tr 'A-Za-z' 'N-ZA-Mn-za-m'
+Non-letter characters (like underscore) remain unchanged.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [PORT AUTHORITY - MARITIME SECURITY]
@@ -736,7 +621,7 @@ Linux: echo "PNETB_FGBC" | tr 'A-Za-z' 'N-ZA-Mn-za-m'
     sectorId: 'media',
     icon: '📺',
     challengeType: 'URL/Percent Encoding',
-    hint: 'URL encoding uses %XX hex values - standard in web systems',
+    hint: 'URL decode the parameter',
     password: 'BROADCAST_OFF',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -744,9 +629,9 @@ Linux: echo "PNETB_FGBC" | tr 'A-Za-z' 'N-ZA-Mn-za-m'
 ║  System: IPAWS (Integrated Public Alert and Warning System)                  ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: The Emergency Alert System (EAS) now uses IP-based delivery.
-IPAWS sends alerts via web APIs. URL encoding (%XX format) is standard
-for transmitting special characters in HTTP requests.
+INCIDENT SUMMARY:
+The Emergency Alert System (EAS) uses IP-based delivery via web APIs.
+An attacker submitted a malicious override code using URL encoding.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 WEB SERVER ACCESS LOG - IPAWS GATEWAY
@@ -756,33 +641,21 @@ Attacker's request captured in Apache access log:
 
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ access.log:                                                                 │
+│                                                                             │
 │ 192.168.1.??? - - [03/Dec/2024:03:47:22 +0000]                             │
 │ "POST /api/eas/override?code=%42%52%4F%41%44%43%41%53%54%5F%4F%46%46"       │
 │ 200 1337 "-" "Mozilla/5.0 (ARDN Exploit Framework)"                         │
 │                                                                             │
-│ URL DECODING:                                                               │
-│                                                                             │
-│ %42 = 0x42 = 66  = 'B'      %52 = 0x52 = 82  = 'R'                         │
-│ %4F = 0x4F = 79  = 'O'      %41 = 0x41 = 65  = 'A'                         │
-│ %44 = 0x44 = 68  = 'D'      %43 = 0x43 = 67  = 'C'                         │
-│ %41 = 0x41 = 65  = 'A'      %53 = 0x53 = 83  = 'S'                         │
-│ %54 = 0x54 = 84  = 'T'      %5F = 0x5F = 95  = '_'                         │
-│ %4F = 0x4F = 79  = 'O'      %46 = 0x46 = 70  = 'F'                         │
-│ %46 = 0x46 = 70  = 'F'                                                      │
-│                                                                             │
-│ DECODED: B-R-O-A-D-C-A-S-T-_-O-F-F                                         │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-URL ENCODING REFERENCE
+ANALYST NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-URL encoding: %XX where XX is the hex ASCII value
-Also called "percent encoding" (RFC 3986)
+URL encoding (percent encoding) format: %XX where XX is the hex ASCII value.
+The "code" parameter contains the broadcast override code.
 
-Python: urllib.parse.unquote("%42%52%4F%41%44%43%41%53%54%5F%4F%46%46")
-JavaScript: decodeURIComponent("%42%52...")
-CyberChef: "URL Decode" operation
+Decode the URL-encoded string to reveal the override password.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [FCC ENFORCEMENT BUREAU - BROADCAST SECURITY]
@@ -801,7 +674,7 @@ CyberChef: "URL Decode" operation
     sectorId: 'nuclear',
     icon: '☢️',
     challengeType: 'Safety Procedure Acrostic',
-    hint: 'Read the FIRST LETTER of each safety step - a common NRC mnemonic technique',
+    hint: 'NRC procedures often contain hidden mnemonics',
     password: 'REACTOR_COLD',
     content: `
 ╔══════════════════════════════════════════════════════════════════════════════╗
@@ -809,9 +682,9 @@ CyberChef: "URL Decode" operation
 ║  Plant: Unit 2 PWR | Status: COOLING SYSTEM COMPROMISED                      ║
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
-BACKGROUND: Nuclear safety procedures use mnemonic devices to help operators
-remember critical steps under stress. The first letters of procedure steps
-often spell out the goal - this is standard NRC training methodology.
+INCIDENT SUMMARY:
+The reactor control system requires an emergency override code. NRC
+procedures are designed with built-in memory aids for stressed operators.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 EMERGENCY OPERATING PROCEDURE EOP-001
@@ -831,31 +704,24 @@ SCRAM SEQUENCE - EXECUTE IN ORDER:
 │  STEP 06: OPEN atmospheric dump valves if pressure rising                   │
 │  STEP 07: REDUCE turbine load to zero                                       │
 │                                                                             │
-│  [TRANSITION TO COOLDOWN MODE]                                              │
+│  ─────────────── TRANSITION TO COOLDOWN MODE ───────────────                │
 │                                                                             │
 │  STEP 08: CHECK emergency core cooling system alignment                     │
 │  STEP 09: ORDER chemistry to sample RCS boron concentration                 │
 │  STEP 10: LIMIT cooldown rate to 100°F per hour maximum                     │
 │  STEP 11: DOCUMENT all actions in control room log                          │
 │                                                                             │
-│  *** The SCRAM code is hidden in this procedure ***                         │
-│  Read the FIRST LETTER of each step's first word.                           │
-│                                                                             │
-│  Steps 1-7: R-E-A-C-T-O-R                                                   │
-│  Steps 8-11: C-O-L-D                                                        │
-│  Combined with underscore: R-E-A-C-T-O-R-_-C-O-L-D                          │
-│                                                                             │
-│  OVERRIDE CODE: REACTOR_COLD                                                │
+│  NOTE: Override code format is [WORD]_[WORD] (underscore separator)         │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-NRC PROCEDURE FORMAT
+NRC PROCEDURE DESIGN NOTES
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 
-NRC requires licensees to use "memory aids" in emergency procedures
-Acrostic mnemonics help operators recall critical sequences under stress
-Example: SCRAM = Safety Control Rod Axe Man (original 1940s term)
+NRC requires licensees to embed memory aids in emergency procedures.
+This helps operators recall critical sequences under extreme stress.
+Look carefully at how the procedure steps are organized.
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 [NRC CLASSIFIED - LICENSED OPERATORS ONLY]
