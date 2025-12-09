@@ -14,8 +14,9 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 ### Core Game
 - **12 Critical Infrastructure Domains** - Financial, Telecom, Power Grid, Water, Transportation, Healthcare, Government, Emergency Services, Satellite, Supply Chain, Media, Nuclear
 - **Real-time Attack Simulation** - Streaming terminal output showing realistic hacking sequences
+- **Dynamic Status Progression** - Each domain progresses through realistic attack stages
 - **AI Chat Interface** - Communicate directly with A.R.D.N. using Ollama LLM
-- **Password System** - Enter discovered codes to reduce compromise percentages
+- **Team-Based Password System** - Teams enter codes for scorecard credit with cooldowns
 - **Configurable Session Duration** - 30, 40, 60, or 90 minute games
 
 ### Game Master Tools
@@ -244,15 +245,96 @@ Generate AI images that flash on screen with a glitch effect:
 
 **Personalization:** Top-scoring students from the scorecard are synced to the AI, allowing personalized taunts like "I SEE YOU JOSE" overlaid on generated images.
 
+### Domain Status Progression
+
+Each infrastructure domain displays a status that changes as the compromise percentage increases:
+
+| Compromise % | Status | Description |
+|--------------|--------|-------------|
+| 0-24% | **SCANNING** | A.R.D.N. is probing for vulnerabilities |
+| 25-49% | **BREACHING** | Initial access being established |
+| 50-74% | **ATTACKING** | Active exploitation in progress |
+| 75-99% | **CRITICAL** | Near total control, urgent action needed |
+| 100% | **COMPROMISED** | Sector fully under A.R.D.N. control |
+
+Special states:
+- **SECURED** - Locked at 0% (players have fully defended this sector)
+- **LOCKED** - Frozen at current level (no longer increasing)
+
+### Attack Terminal Phases
+
+The streaming attack terminal displays realistic penetration testing output that matches the current attack phase:
+
+| Compromise % | Attack Phase | Tools & Techniques |
+|--------------|--------------|-------------------|
+| 0-15% | **RECONNAISSANCE** | OSINT, Shodan, theHarvester, social engineering |
+| 15-35% | **SCANNING & ENUMERATION** | nmap, nikto, gobuster, ldapsearch, snmpwalk |
+| 35-55% | **GAINING ACCESS** | Metasploit, SQLmap, BurpSuite, exploit-db |
+| 55-75% | **PRIVILEGE ESCALATION** | Mimikatz, BloodHound, WinPEAS, credential dumping |
+| 75-95% | **PERSISTENCE & EXFILTRATION** | Backdoors, C2 beacons, data exfil, lateral movement |
+| 95-100% | **TOTAL SYSTEM CONTROL** | Kill switches armed, full takeover |
+
+Each sector has unique, realistic configurations:
+- **Financial**: SWIFT Gateway, NYSE servers, CVE-2023-34362 (MOVEit)
+- **Power Grid**: SCADA, Modbus/DNP3, Siemens PCS7 exploits
+- **Healthcare**: Epic EHR, DICOM attacks, infusion pump overrides
+- **Telecom**: SS7 signaling abuse, BGP hijacking, 5G core attacks
+- **Government**: Cross-domain solutions, C4ISR systems, Oracle DB exploits
+
+### Team-Based Password System
+
+When students enter a security code, they must select their team (1-7):
+
+1. **Team Selection Required** - Students pick their team before entering a code
+2. **Team Gets Credit** - All 6 students on that team get the scorecard checkmark
+3. **One Reduction** - Threat percentage is reduced only on the first use
+4. **15-Minute Cooldown** - After one team uses a code, others must wait 15 minutes
+5. **Auto-Sync** - Scorecard updates automatically via WebSocket
+
+This allows all teams to eventually find all codes while preventing instant copying.
+
 ### Default Passwords
 
-| Code | Target | Reduction | Hint |
-|------|--------|-----------|------|
-| PHOENIX-7X | Financial | 15% | Firewall log reference |
-| QUANTUM-SHIELD | Power | 20% | Power station code |
-| NEURAL-LOCK | Healthcare | 15% | Hospital protocol |
-| CIPHER-OMEGA | Satellite | 25% | Command sequence |
-| ZERO-DAY | All Domains | 10% | Universal countermeasure |
+**Phase 2 - Image Clue Words** (hidden in sector images around the room):
+
+| Code | Target Sector | Reduction |
+|------|---------------|-----------|
+| FLATLINE | Healthcare | 10% |
+| POISONED | Water | 10% |
+| HELPLESS | Emergency | 10% |
+| BANKRUPT | Financial | 10% |
+| EXPOSED | Government | 10% |
+| DECEIVED | Media | 10% |
+| MELTDOWN | Nuclear | 10% |
+| BLACKOUT | Power | 10% |
+| BLINDED | Satellite | 10% |
+| STARVING | Supply | 10% |
+| SILENCE | Telecom | 10% |
+| DERAILED | Transport | 10% |
+
+**Intel Document Codes** (from crypto challenges):
+
+| Code | Target | Reduction | Cipher Type |
+|------|--------|-----------|-------------|
+| SWORDFISH | Financial | 15% | MD5 Hash |
+| SIGNAL_CLEAR | Telecom | 15% | Base64 |
+| GRID_ISOLATE | Power | 20% | Hex Dump |
+| AQUA_SAFE | Water | 20% | Elements |
+| FLIGHT_HALT | Transport | 15% | Binary |
+| PATIENT_ZERO | Healthcare | 15% | HL7 |
+| DEFCON_ALPHA | Government | 25% | XOR |
+| RESCUE_TEAM | Emergency | 20% | Morse Code |
+| ORBIT_SYNC | Satellite | 25% | Octal |
+| CARGO_STOP | Supply | 15% | ROT13 |
+| BROADCAST_OFF | Media | 15% | URL Encode |
+| REACTOR_COLD | Nuclear | 30% | Acrostic |
+
+**Special Codes:**
+
+| Code | Target | Reduction | Notes |
+|------|--------|-----------|-------|
+| GLOBAL_RESET | All Domains | 10% | One-time use |
+| BACKDOOR_EXIT | All Domains | 5% | Reusable emergency code |
 
 ### API Quick Reference
 

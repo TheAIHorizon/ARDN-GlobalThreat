@@ -4,15 +4,24 @@ import './PasswordEntry.css'
 
 function PasswordEntry({ onSubmit, result }) {
   const [code, setCode] = useState('')
+  const [selectedTeam, setSelectedTeam] = useState(null)
   const [isExpanded, setIsExpanded] = useState(false)
   const [showSuccess, setShowSuccess] = useState(false)
+  const [resultMessage, setResultMessage] = useState(null)
   const inputRef = useRef(null)
   
   useEffect(() => {
     if (result?.success) {
       setShowSuccess(true)
       setCode('')
-      setTimeout(() => setShowSuccess(false), 2000)
+      setResultMessage({ type: 'success', text: result.message })
+      setTimeout(() => {
+        setShowSuccess(false)
+        setResultMessage(null)
+      }, 3000)
+    } else if (result && !result.success) {
+      setResultMessage({ type: 'error', text: result.message })
+      setTimeout(() => setResultMessage(null), 4000)
     }
   }, [result])
   
@@ -25,7 +34,12 @@ function PasswordEntry({ onSubmit, result }) {
   const handleSubmit = (e) => {
     e.preventDefault()
     if (!code.trim()) return
-    onSubmit(code.trim())
+    if (!selectedTeam) {
+      setResultMessage({ type: 'warning', text: 'SELECT YOUR TEAM FIRST' })
+      setTimeout(() => setResultMessage(null), 2000)
+      return
+    }
+    onSubmit(code.trim(), selectedTeam)
     setCode('')
   }
   
@@ -33,6 +47,13 @@ function PasswordEntry({ onSubmit, result }) {
     if (e.key === 'Escape') {
       setIsExpanded(false)
     }
+  }
+  
+  const handleClose = () => {
+    setIsExpanded(false)
+    setSelectedTeam(null)
+    setCode('')
+    setResultMessage(null)
   }
   
   return (
@@ -66,13 +87,30 @@ function PasswordEntry({ onSubmit, result }) {
             className={`password-form ${showSuccess ? 'success' : ''}`}
             onSubmit={handleSubmit}
             initial={{ opacity: 0, width: 200 }}
-            animate={{ opacity: 1, width: 400 }}
+            animate={{ opacity: 1, width: 500 }}
             exit={{ opacity: 0, width: 200 }}
           >
             <div className="form-header">
               <span className="form-icon">◈</span>
               <span>COUNTERMEASURE PROTOCOL</span>
               <span className="form-icon">◈</span>
+            </div>
+            
+            {/* Team Selection */}
+            <div className="team-selection">
+              <span className="team-label">SELECT TEAM:</span>
+              <div className="team-buttons">
+                {[1, 2, 3, 4, 5, 6, 7].map(num => (
+                  <button
+                    key={num}
+                    type="button"
+                    className={`team-btn ${selectedTeam === num ? 'selected' : ''}`}
+                    onClick={() => setSelectedTeam(num)}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
             </div>
             
             <div className="input-row">
@@ -103,21 +141,43 @@ function PasswordEntry({ onSubmit, result }) {
                 </div>
               </div>
               
-              <button type="submit" className="submit-btn" disabled={!code.trim()}>
+              <button 
+                type="submit" 
+                className="submit-btn" 
+                disabled={!code.trim() || !selectedTeam}
+              >
                 <span>DEPLOY</span>
               </button>
               
               <button 
                 type="button" 
                 className="close-btn"
-                onClick={() => setIsExpanded(false)}
+                onClick={handleClose}
               >
                 ✕
               </button>
             </div>
             
+            {/* Result Message */}
+            <AnimatePresence>
+              {resultMessage && (
+                <motion.div 
+                  className={`result-message ${resultMessage.type}`}
+                  initial={{ opacity: 0, y: -10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                >
+                  {resultMessage.text}
+                </motion.div>
+              )}
+            </AnimatePresence>
+            
             <div className="form-footer">
-              <span>Valid codes will deploy countermeasures against A.R.D.N.</span>
+              <span>
+                {selectedTeam 
+                  ? `Team ${selectedTeam} - Enter code and deploy` 
+                  : 'Select your team, then enter the security code'}
+              </span>
             </div>
           </motion.form>
         )}
@@ -127,6 +187,9 @@ function PasswordEntry({ onSubmit, result }) {
 }
 
 export default PasswordEntry
+
+
+
 
 
 

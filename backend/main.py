@@ -59,6 +59,7 @@ manager = ConnectionManager()
 # Pydantic models
 class PasswordAttempt(BaseModel):
     code: str
+    team_num: Optional[int] = None  # Team number (1-7) for team-based tracking
 
 class PasswordCreate(BaseModel):
     code: str
@@ -91,17 +92,40 @@ async def get_state():
 
 @app.post("/api/password/try")
 async def try_password(attempt: PasswordAttempt):
-    """Attempt to use a password to reduce compromise"""
-    result = game_state.try_password(attempt.code)
+    """
+    Attempt to use a password to reduce compromise.
+    
+    If team_num is provided (1-7), uses team-based tracking:
+    - Each team can use a password once for scorecard credit
+    - 15-minute cooldown between teams
+    - Reduction only applied on first use
+    """
+    result = game_state.try_password(attempt.code, attempt.team_num)
+    
     # Broadcast state update
     await manager.broadcast({
         "type": "state_update",
         "data": game_state.get_state()
     })
+    
+    # Broadcast password result (includes team info for scorecard updates)
     await manager.broadcast({
         "type": "password_result",
         "data": result
     })
+    
+    # If successful with a team, broadcast team achievement for scorecard
+    if result.get("success") and attempt.team_num is not None:
+        await manager.broadcast({
+            "type": "team_password_achievement",
+            "data": {
+                "team_num": attempt.team_num,
+                "password_code": attempt.code.upper(),
+                "password_id": result.get("password_id"),
+                "first_use": result.get("first_use", False)
+            }
+        })
+    
     return result
 
 
@@ -1091,7 +1115,10 @@ async def websocket_state(websocket: WebSocket):
             msg = json.loads(data)
             
             if msg.get("type") == "password_attempt":
-                result = game_state.try_password(msg.get("code", ""))
+                code = msg.get("code", "")
+                team_num = msg.get("team_num")  # Optional team number
+                result = game_state.try_password(code, team_num)
+                
                 await websocket.send_json({
                     "type": "password_result",
                     "data": result
@@ -1100,6 +1127,18 @@ async def websocket_state(websocket: WebSocket):
                     "type": "state_update",
                     "data": game_state.get_state()
                 })
+                
+                # If successful with a team, broadcast team achievement for scorecard
+                if result.get("success") and team_num is not None:
+                    await manager.broadcast({
+                        "type": "team_password_achievement",
+                        "data": {
+                            "team_num": team_num,
+                            "password_code": code.upper(),
+                            "password_id": result.get("password_id"),
+                            "first_use": result.get("first_use", False)
+                        }
+                    })
                 
     except WebSocketDisconnect:
         manager.disconnect(websocket)

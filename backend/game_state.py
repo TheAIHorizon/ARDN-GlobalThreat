@@ -40,10 +40,14 @@ class Password:
     domain_id: Optional[str]
     reduction_percent: float
     one_time: bool = True
-    used: bool = False
+    used: bool = False  # Global "used" flag (for reduction)
     hint: str = ""
+    team_usage: Dict[int, float] = field(default_factory=dict)  # team_num -> timestamp when used
 
 class GameState:
+    # Cooldown time between teams using the same password (in seconds)
+    PASSWORD_TEAM_COOLDOWN_SECONDS = 15 * 60  # 15 minutes
+    
     def __init__(self):
         self.domains: Dict[str, Domain] = self._init_domains()
         self.passwords: Dict[str, Password] = {}
@@ -263,8 +267,17 @@ class GameState:
             return True
         return False
     
-    def try_password(self, code: str) -> dict:
-        """Attempt to use a password to reduce compromise."""
+    def try_password(self, code: str, team_num: Optional[int] = None) -> dict:
+        """
+        Attempt to use a password to reduce compromise.
+        
+        If team_num is provided:
+        - Each team can use a password once
+        - There's a 15-minute cooldown between different teams using the same password
+        - Reduction is only applied on the FIRST use (not per team)
+        
+        If team_num is None: old behavior (GM/admin use)
+        """
         code = code.upper().strip()
         # Accept both / and _ as word separators (Morse code uses /)
         code = code.replace('/', '_')
@@ -274,73 +287,144 @@ class GameState:
                 "success": False,
                 "message": "ACCESS DENIED - Invalid security code",
                 "reduction": 0,
-                "affected_domains": []
+                "affected_domains": [],
+                "team_num": team_num
             }
         
         password = self.passwords[code]
+        current_time = time.time()
         
-        if password.used and password.one_time:
-            return {
-                "success": False, 
-                "message": "ACCESS DENIED - Security code already utilized",
-                "reduction": 0,
-                "affected_domains": []
-            }
+        # Team-based validation
+        if team_num is not None:
+            # Check if this team already used this password
+            if team_num in password.team_usage:
+                return {
+                    "success": False,
+                    "message": f"ACCESS DENIED - Team {team_num} already used this code",
+                    "reduction": 0,
+                    "affected_domains": [],
+                    "team_num": team_num,
+                    "already_used_by_team": True
+                }
+            
+            # Check cooldown from other teams
+            if password.team_usage:
+                last_use_time = max(password.team_usage.values())
+                time_since_last = current_time - last_use_time
+                if time_since_last < self.PASSWORD_TEAM_COOLDOWN_SECONDS:
+                    remaining_seconds = int(self.PASSWORD_TEAM_COOLDOWN_SECONDS - time_since_last)
+                    remaining_minutes = remaining_seconds // 60
+                    remaining_secs = remaining_seconds % 60
+                    return {
+                        "success": False,
+                        "message": f"ACCESS DENIED - Code on cooldown. Available in {remaining_minutes}m {remaining_secs}s",
+                        "reduction": 0,
+                        "affected_domains": [],
+                        "team_num": team_num,
+                        "cooldown_remaining_seconds": remaining_seconds
+                    }
+            
+            # Record this team's usage
+            password.team_usage[team_num] = current_time
+        else:
+            # Old behavior: check global used flag
+            if password.used and password.one_time:
+                return {
+                    "success": False, 
+                    "message": "ACCESS DENIED - Security code already utilized",
+                    "reduction": 0,
+                    "affected_domains": [],
+                    "team_num": None
+                }
         
-        # Apply the reduction
+        # Apply the reduction only if not already applied globally
         affected = []
-        if password.domain_id:
-            if password.domain_id in self.domains:
-                domain = self.domains[password.domain_id]
-                old_percent = domain.compromise_percent
-                domain.compromise_percent = max(0, domain.compromise_percent - password.reduction_percent)
-                affected.append({
-                    "id": domain.id,
-                    "name": domain.name,
-                    "old_percent": old_percent,
-                    "new_percent": domain.compromise_percent
-                })
-        else:
-            for domain in self.domains.values():
-                old_percent = domain.compromise_percent
-                domain.compromise_percent = max(0, domain.compromise_percent - password.reduction_percent)
-                affected.append({
-                    "id": domain.id,
-                    "name": domain.name,
-                    "old_percent": old_percent,
-                    "new_percent": domain.compromise_percent
-                })
+        reduction_applied = 0
         
-        password.used = True
-        self._update_global_threat()
+        if not password.used:
+            # First time this password is being used - apply reduction
+            if password.domain_id:
+                if password.domain_id in self.domains:
+                    domain = self.domains[password.domain_id]
+                    old_percent = domain.compromise_percent
+                    domain.compromise_percent = max(0, domain.compromise_percent - password.reduction_percent)
+                    affected.append({
+                        "id": domain.id,
+                        "name": domain.name,
+                        "old_percent": old_percent,
+                        "new_percent": domain.compromise_percent
+                    })
+            else:
+                for domain in self.domains.values():
+                    old_percent = domain.compromise_percent
+                    domain.compromise_percent = max(0, domain.compromise_percent - password.reduction_percent)
+                    affected.append({
+                        "id": domain.id,
+                        "name": domain.name,
+                        "old_percent": old_percent,
+                        "new_percent": domain.compromise_percent
+                    })
+            
+            password.used = True
+            reduction_applied = password.reduction_percent
+            self._update_global_threat()
+            
+            # Log the activity
+            team_str = f" (Team {team_num})" if team_num else ""
+            if password.domain_id:
+                sector_name = self.domains[password.domain_id].name if password.domain_id in self.domains else password.domain_id
+                self.log_activity(
+                    source="security_code",
+                    action_type="sector_reduction",
+                    details=f"-{password.reduction_percent}% to {sector_name}{team_str}",
+                    amount=-password.reduction_percent,
+                    sector=password.domain_id,
+                    code_or_riddle=code
+                )
+            else:
+                self.log_activity(
+                    source="security_code",
+                    action_type="all_reduction",
+                    details=f"-{password.reduction_percent}% to ALL sectors{team_str}",
+                    amount=-password.reduction_percent,
+                    sector="all",
+                    code_or_riddle=code
+                )
         
-        # Log the activity
-        if password.domain_id:
-            sector_name = self.domains[password.domain_id].name if password.domain_id in self.domains else password.domain_id
-            self.log_activity(
-                source="security_code",
-                action_type="sector_reduction",
-                details=f"-{password.reduction_percent}% to {sector_name}",
-                amount=-password.reduction_percent,
-                sector=password.domain_id,
-                code_or_riddle=code
-            )
+        # Build response message
+        if reduction_applied > 0:
+            message = f"COUNTERMEASURE DEPLOYED - {reduction_applied}% reduction applied"
         else:
-            self.log_activity(
-                source="security_code",
-                action_type="all_reduction",
-                details=f"-{password.reduction_percent}% to ALL sectors",
-                amount=-password.reduction_percent,
-                sector="all",
-                code_or_riddle=code
-            )
+            message = f"CODE ACCEPTED - Team {team_num} gets credit (reduction already applied)"
         
         return {
             "success": True,
-            "message": f"COUNTERMEASURE DEPLOYED - {password.reduction_percent}% reduction applied",
-            "reduction": password.reduction_percent,
-            "affected_domains": affected
+            "message": message,
+            "reduction": reduction_applied,
+            "affected_domains": affected,
+            "team_num": team_num,
+            "password_id": self._get_password_scorecard_id(code),
+            "first_use": reduction_applied > 0
         }
+    
+    def _get_password_scorecard_id(self, code: str) -> Optional[str]:
+        """Map password codes to scorecard column IDs."""
+        # Map the image taunt codes to phase2 scorecard IDs
+        phase2_map = {
+            "FLATLINE": "phase2_flatline",
+            "POISONED": "phase2_poisoned",
+            "HELPLESS": "phase2_helpless",
+            "BANKRUPT": "phase2_bankrupt",
+            "EXPOSED": "phase2_exposed",
+            "DECEIVED": "phase2_deceived",
+            "MELTDOWN": "phase2_meltdown",
+            "BLACKOUT": "phase2_blackout",
+            "BLINDED": "phase2_blinded",
+            "STARVING": "phase2_starving",
+            "SILENCE": "phase2_silence",
+            "DERAILED": "phase2_derailed",
+        }
+        return phase2_map.get(code.upper())
     
     def set_domain_compromise(self, domain_id: str, percent: float) -> bool:
         """Directly set a domain's compromise percentage."""
@@ -574,9 +658,10 @@ class GameState:
         self.elapsed_seconds = 0
         self.game_active = False
         self.score = 0  # Reset score
-        # Reset password usage
+        # Reset password usage (both global flag and team tracking)
         for pw in self.passwords.values():
             pw.used = False
+            pw.team_usage = {}
         # Reset all domain locks
         for domain in self.domains.values():
             domain.is_locked = False

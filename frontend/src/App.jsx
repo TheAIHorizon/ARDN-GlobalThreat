@@ -208,10 +208,11 @@ function App() {
     checkComfyStatus()
   }, [])
   
-  const handlePasswordSubmit = (code) => {
+  const handlePasswordSubmit = (code, teamNum) => {
     sendMessage({
       type: 'password_attempt',
-      code: code
+      code: code,
+      team_num: teamNum
     })
   }
   
