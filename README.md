@@ -27,7 +27,7 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 - **Hint System** - Send hints to players in real-time
 
 ### Immersion Features
-- **TTS Voice Taunts** - A.R.D.N. speaks with an ominous AI voice (Piper TTS)
+- **TTS Voice Taunts** - A.R.D.N. speaks with high-quality AI voices (Kokoro TTS with 27 US/UK voices, Piper fallback)
 - **Ambient Soundscape** - Layered audio atmosphere
 - **MP3 Music Player** - Play custom background music
 - **ComfyUI Integration** - Generate AI images that flash on screen
@@ -55,7 +55,11 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 ollama serve
 ollama pull huihui_ai/qwen3-abliterated:8b
 
-# Terminal 2 - Start Piper TTS (Docker)
+# Terminal 2 - Start Kokoro TTS (Docker) - Best Quality
+docker run -d --name kokoro-tts -p 8880:8880 `
+  ghcr.io/remsky/kokoro-fastapi-cpu:latest
+
+# Optional: Start Piper TTS as fallback
 docker run -d --name piper -p 10200:10200 `
   -e PIPER_VOICE=en_US-hfc_male-medium `
   lscr.io/linuxserver/piper:latest
@@ -86,7 +90,11 @@ brew install node ollama
 ollama serve
 ollama pull huihui_ai/qwen3-abliterated:8b
 
-# Start Piper TTS (Docker Desktop must be running)
+# Start Kokoro TTS (Docker Desktop must be running) - Best Quality
+docker run -d --name kokoro-tts -p 8880:8880 \
+  ghcr.io/remsky/kokoro-fastapi-cpu:latest
+
+# Optional: Start Piper TTS as fallback
 docker run -d --name piper -p 10200:10200 \
   -e PIPER_VOICE=en_US-hfc_male-medium \
   lscr.io/linuxserver/piper:latest
@@ -120,7 +128,11 @@ brew install ollama
 ollama serve  # Run in separate terminal
 ollama pull huihui_ai/qwen3-abliterated:8b
 
-# Start Piper TTS (Docker Desktop must be running)
+# Start Kokoro TTS (Docker Desktop must be running) - Best Quality
+docker run -d --name kokoro-tts -p 8880:8880 \
+  ghcr.io/remsky/kokoro-fastapi-cpu:latest
+
+# Optional: Start Piper TTS as fallback
 docker run -d --name piper -p 10200:10200 \
   -e PIPER_VOICE=en_US-hfc_male-medium \
   lscr.io/linuxserver/piper:latest
@@ -398,7 +410,27 @@ Place MP3 files in `frontend/public/music/` and update the playlist in `frontend
 
 ### Voice Settings
 
-**Using Wyoming Piper (Recommended):**
+**Using Kokoro TTS (Recommended - Best Quality):**
+
+```bash
+# Start Kokoro TTS container
+docker run -d --name kokoro-tts -p 8880:8880 \
+  ghcr.io/remsky/kokoro-fastapi-cpu:latest
+```
+
+Available Kokoro voices (27 US/UK voices):
+- **American Female (12):** af_bella, af_sarah, af_nicole, af_sky, af_alloy, af_nova, af_heart, af_jadzia, af_jessica, af_kore, af_river, af_aoede
+- **American Male (8):** am_adam, am_michael, am_eric, am_fenrir, am_liam, am_onyx, am_puck, am_echo
+- **British Female (3):** bf_emma, bf_alice, bf_lily
+- **British Male (4):** bm_george (default), bm_lewis, bm_daniel, bm_fable
+
+**Admin Panel Controls** (`/admin` → scroll to TTS Engine Control):
+- Select engine (Kokoro, Piper, Auto)
+- Choose voice from dropdown
+- Toggle pitch shift (OFF for natural voice, ON for ominous robotic effect)
+- Test Voice button
+
+**Using Wyoming Piper (Fallback):**
 
 ```bash
 # Change voice by restarting container with different PIPER_VOICE
@@ -408,16 +440,11 @@ docker run -d --name piper -p 10200:10200 \
   lscr.io/linuxserver/piper:latest
 ```
 
-Available voices:
-- `en_US-hfc_male-medium` - Deep male (recommended)
-- `en_US-ryan-high` - Clear male
-- `en_GB-alan-low` - British male
-- See: https://rhasspy.github.io/piper-samples/
+Piper voices: https://rhasspy.github.io/piper-samples/
 
-**Pitch & Effects:**
-Edit `backend/tts_service.py`:
-- `pitch_factor` - Lower = deeper voice (default 0.65)
-- Bass boost and robotic diction are applied automatically
+**Voice Modes:**
+- **Natural mode** (pitch shift OFF): Human-sounding, great for friendly messages
+- **Ominous mode** (pitch shift ON): Adds pauses, expands contractions, pitch shift + bass boost for menacing ARDN AI
 
 ### AI Personality
 

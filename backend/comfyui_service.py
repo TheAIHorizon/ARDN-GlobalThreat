@@ -59,8 +59,8 @@ class ComfyUIService:
         self.url = os.getenv("COMFYUI_URL", DEFAULT_COMFYUI_URL)
         
         # z-image turbo settings (optimized for speed)
-        self.image_width = 1024
-        self.image_height = 1024
+        self.image_width = 1280
+        self.image_height = 1920
         self.steps = 9         # z-image turbo only needs 9 steps
         self.cfg = 1.0         # cfg=1 for z-image turbo
         self.sampler = "res_multistep"

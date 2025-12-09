@@ -819,15 +819,8 @@ async def synthesize_speech(request: TTSRequest):
 
 @app.get("/api/tts/status")
 async def get_tts_status():
-    """Get TTS service status."""
-    return {
-        "enabled": tts_service.enabled,
-        "available": tts_service.is_available(),
-        "initialized": tts_service._initialized,
-        "engine_type": tts_service.get_engine_type(),
-        "voice_model": tts_service.voice_model,
-        "wyoming_failures": tts_service._wyoming_consecutive_failures
-    }
+    """Get detailed TTS service status including Kokoro support."""
+    return tts_service.get_status()
 
 @app.post("/api/tts/config")
 async def set_tts_config(config: TTSConfig):
@@ -842,8 +835,8 @@ async def set_tts_config(config: TTSConfig):
 async def reinitialize_tts():
     """
     Force re-initialization of TTS service.
-    Use this if Wyoming Piper is not working properly.
-    Will re-test Piper connection and fall back to pyttsx3 if needed.
+    Use this if the TTS engine is not working properly.
+    Will re-test connections and fall back to pyttsx3 if needed.
     """
     result = await tts_service.reinitialize()
     return {
@@ -851,6 +844,66 @@ async def reinitialize_tts():
         "engine_type": tts_service.get_engine_type(),
         "voice_model": tts_service.voice_model,
         "message": "TTS reinitialized with " + (tts_service.get_engine_type() or "no engine")
+    }
+
+class TTSEngineConfig(BaseModel):
+    engine: str  # 'kokoro', 'wyoming', 'piper', 'pyttsx3', 'auto'
+
+@app.post("/api/tts/engine")
+async def set_tts_engine(config: TTSEngineConfig):
+    """
+    Set the preferred TTS engine and reinitialize.
+    Options: 'kokoro', 'wyoming', 'piper', 'pyttsx3', 'auto'
+    
+    - kokoro: Best quality, natural voices (requires Docker container on port 8880)
+    - wyoming: Good quality via Wyoming Piper (requires Docker container on port 10200)
+    - piper: Local Piper (requires piper-tts package and models)
+    - pyttsx3: System voice fallback (always available)
+    - auto: Try all in order of quality
+    """
+    result = await tts_service.set_engine(config.engine)
+    return {
+        "success": result,
+        "engine_type": tts_service.get_engine_type(),
+        "preferred_engine": tts_service._preferred_engine,
+        "voice_model": tts_service.voice_model
+    }
+
+class KokoroVoiceConfig(BaseModel):
+    voice: str  # 'am_adam', 'am_michael', 'bm_george', 'bm_lewis', 'am_echo'
+
+@app.post("/api/tts/kokoro/voice")
+async def set_kokoro_voice(config: KokoroVoiceConfig):
+    """Set the Kokoro TTS voice."""
+    tts_service.set_kokoro_voice(config.voice)
+    return {
+        "success": True,
+        "voice": tts_service._kokoro_voice,
+        "engine_type": tts_service.get_engine_type()
+    }
+
+class PitchShiftConfig(BaseModel):
+    enabled: bool
+    factor: Optional[float] = None  # 0.5-1.5, lower = deeper voice
+
+@app.post("/api/tts/pitch")
+async def set_pitch_shift(config: PitchShiftConfig):
+    """Configure pitch shifting for ominous voice effect."""
+    tts_service.set_pitch_shift(config.enabled, config.factor)
+    return {
+        "success": True,
+        "pitch_shift_enabled": tts_service._pitch_shift_enabled,
+        "pitch_factor": tts_service._pitch_factor
+    }
+
+@app.get("/api/tts/engines")
+async def get_available_engines():
+    """Check which TTS engines are currently available."""
+    engines = await tts_service.get_available_engines()
+    return {
+        "engines": engines,
+        "current": tts_service.get_engine_type(),
+        "preferred": tts_service._preferred_engine
     }
 
 

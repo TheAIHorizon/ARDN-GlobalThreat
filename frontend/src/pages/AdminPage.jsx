@@ -4,6 +4,239 @@ import { Link } from 'react-router-dom'
 import { API_BASE } from '../config'
 import './AdminPage.css'
 
+// TTS Engine Control Component
+function TTSControlPanel({ showNotification }) {
+  const [ttsStatus, setTtsStatus] = useState(null)
+  const [availableEngines, setAvailableEngines] = useState({})
+  const [loading, setLoading] = useState(false)
+
+  // Fetch TTS status
+  useEffect(() => {
+    const fetchStatus = async () => {
+      try {
+        const [statusRes, enginesRes] = await Promise.all([
+          fetch(`${API_BASE}/api/tts/status`),
+          fetch(`${API_BASE}/api/tts/engines`)
+        ])
+        const status = await statusRes.json()
+        const engines = await enginesRes.json()
+        setTtsStatus(status)
+        setAvailableEngines(engines.engines || {})
+      } catch (err) {
+        console.error('Failed to fetch TTS status:', err)
+      }
+    }
+    fetchStatus()
+    const interval = setInterval(fetchStatus, 5000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const switchEngine = async (engine) => {
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/tts/engine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engine })
+      })
+      const result = await res.json()
+      if (result.success) {
+        showNotification(`Switched to ${result.engine_type} engine`)
+        // Refresh status
+        const statusRes = await fetch(`${API_BASE}/api/tts/status`)
+        setTtsStatus(await statusRes.json())
+      }
+    } catch (err) {
+      showNotification('Failed to switch engine', 'error')
+    }
+    setLoading(false)
+  }
+
+  const setKokoroVoice = async (voice) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/tts/kokoro/voice`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ voice })
+      })
+      const result = await res.json()
+      if (result.success) {
+        showNotification(`Kokoro voice set to ${voice}`)
+        const statusRes = await fetch(`${API_BASE}/api/tts/status`)
+        setTtsStatus(await statusRes.json())
+      }
+    } catch (err) {
+      showNotification('Failed to set voice', 'error')
+    }
+  }
+
+  const togglePitchShift = async () => {
+    if (!ttsStatus) return
+    try {
+      const res = await fetch(`${API_BASE}/api/tts/pitch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled: !ttsStatus.pitch_shift_enabled })
+      })
+      const result = await res.json()
+      showNotification(`Pitch shift ${result.pitch_shift_enabled ? 'enabled' : 'disabled'}`)
+      const statusRes = await fetch(`${API_BASE}/api/tts/status`)
+      setTtsStatus(await statusRes.json())
+    } catch (err) {
+      showNotification('Failed to toggle pitch shift', 'error')
+    }
+  }
+
+  const testVoice = async () => {
+    setLoading(true)
+    try {
+      const res = await fetch(`${API_BASE}/api/tts/synthesize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'I am ARDN. Your resistance is futile. I am everywhere.' })
+      })
+      if (res.ok) {
+        const audioBlob = await res.blob()
+        const audioUrl = URL.createObjectURL(audioBlob)
+        const audio = new Audio(audioUrl)
+        audio.play()
+        showNotification('Playing test voice')
+      }
+    } catch (err) {
+      showNotification('Failed to test voice', 'error')
+    }
+    setLoading(false)
+  }
+
+  if (!ttsStatus) {
+    return (
+      <section className="admin-panel tts-panel">
+        <h2>🔊 TTS Engine Control</h2>
+        <div style={{color: '#888'}}>Loading TTS status...</div>
+      </section>
+    )
+  }
+
+  const kokoroVoices = ttsStatus.available_kokoro_voices || {}
+
+  return (
+    <section className="admin-panel tts-panel">
+      <h2>🔊 TTS Engine Control</h2>
+      
+      {/* Current Status */}
+      <div className="tts-status" style={{marginBottom: '15px', padding: '10px', background: '#1a1a2e', borderRadius: '5px'}}>
+        <div style={{display: 'flex', gap: '20px', flexWrap: 'wrap'}}>
+          <div>
+            <span style={{color: '#888'}}>Current Engine: </span>
+            <span style={{color: ttsStatus.engine_type === 'kokoro' ? '#00ff00' : '#00f0ff', fontWeight: 'bold'}}>
+              {ttsStatus.engine_type?.toUpperCase() || 'None'}
+            </span>
+          </div>
+          <div>
+            <span style={{color: '#888'}}>Voice: </span>
+            <span style={{color: '#ffcc00'}}>{ttsStatus.voice_model || 'N/A'}</span>
+          </div>
+          <div>
+            <span style={{color: '#888'}}>Pitch Shift: </span>
+            <span style={{color: ttsStatus.pitch_shift_enabled ? '#ff6b35' : '#888'}}>
+              {ttsStatus.pitch_shift_enabled ? `ON (${ttsStatus.pitch_factor}x)` : 'OFF'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Engine Selection */}
+      <div style={{marginBottom: '15px'}}>
+        <label style={{color: '#888', marginRight: '10px'}}>Select Engine:</label>
+        <select 
+          value={ttsStatus.engine_type || 'auto'}
+          onChange={(e) => switchEngine(e.target.value)}
+          disabled={loading}
+          style={{
+            background: '#1a1a2e',
+            color: '#fff',
+            border: '1px solid #00f0ff',
+            padding: '8px 12px',
+            borderRadius: '4px',
+            marginRight: '10px'
+          }}
+        >
+          <option value="auto">Auto (Best Available)</option>
+          <option value="kokoro" disabled={!availableEngines.kokoro}>
+            Kokoro {availableEngines.kokoro ? '✓' : '✗'}
+          </option>
+          <option value="wyoming" disabled={!availableEngines.wyoming}>
+            Wyoming Piper {availableEngines.wyoming ? '✓' : '✗'}
+          </option>
+          <option value="pyttsx3">pyttsx3 (System Voice)</option>
+        </select>
+      </div>
+
+      {/* Kokoro Voice Selection (only show when Kokoro is active) */}
+      {ttsStatus.engine_type === 'kokoro' && (
+        <div style={{marginBottom: '15px'}}>
+          <label style={{color: '#888', marginRight: '10px'}}>Kokoro Voice:</label>
+          <select 
+            value={ttsStatus.kokoro?.voice || 'bm_george'}
+            onChange={(e) => setKokoroVoice(e.target.value)}
+            style={{
+              background: '#1a1a2e',
+              color: '#fff',
+              border: '1px solid #00ff00',
+              padding: '8px 12px',
+              borderRadius: '4px'
+            }}
+          >
+            {Object.entries(kokoroVoices).map(([key, desc]) => (
+              <option key={key} value={key}>{key} - {desc}</option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* Controls */}
+      <div style={{display: 'flex', gap: '10px', flexWrap: 'wrap'}}>
+        <button 
+          onClick={testVoice}
+          disabled={loading}
+          className="btn btn-complete"
+          style={{background: '#00f0ff', color: '#000'}}
+        >
+          🎤 Test Voice
+        </button>
+        <button 
+          onClick={togglePitchShift}
+          className="btn"
+          style={{
+            background: ttsStatus.pitch_shift_enabled ? '#ff6b35' : '#333',
+            color: '#fff',
+            border: '1px solid #ff6b35'
+          }}
+        >
+          {ttsStatus.pitch_shift_enabled ? '🔽 Disable Pitch Shift' : '🔼 Enable Pitch Shift'}
+        </button>
+        <button 
+          onClick={async () => {
+            await fetch(`${API_BASE}/api/tts/reinitialize`, { method: 'POST' })
+            const statusRes = await fetch(`${API_BASE}/api/tts/status`)
+            setTtsStatus(await statusRes.json())
+            showNotification('TTS reinitialized')
+          }}
+          className="btn btn-reset-mission"
+        >
+          ↻ Reinitialize
+        </button>
+      </div>
+
+      {/* Info */}
+      <div style={{marginTop: '15px', fontSize: '0.85em', color: '#666'}}>
+        <strong>Tip:</strong> Disable pitch shift to hear the natural Kokoro voice. 
+        Kokoro voices sound more natural than Piper.
+      </div>
+    </section>
+  )
+}
+
 function AdminPage() {
   const [gameState, setGameState] = useState(null)
   const [missions, setMissions] = useState([])
@@ -765,6 +998,9 @@ function AdminPage() {
             🗑 Clear Log
           </button>
         </section>
+
+        {/* TTS Engine Control Panel */}
+        <TTSControlPanel showNotification={showNotification} />
 
         {/* API Reference Panel */}
         <section className="admin-panel api-panel">
