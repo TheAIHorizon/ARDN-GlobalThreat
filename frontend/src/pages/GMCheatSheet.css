@@ -202,6 +202,43 @@
   font-size: 0.75rem;
 }
 
+/* Phase Sections - Color coded to match scorecard */
+.cheat-section.phase1 h2 {
+  background: #ff6b35;
+}
+
+.cheat-section.phase1 .code-cell {
+  background: #fff3e0;
+  border-left: 4px solid #ff6b35;
+}
+
+.cheat-section.phase2 h2 {
+  background: #e91e63;
+}
+
+.cheat-section.phase2 .code-cell {
+  background: #fce4ec;
+  border-left: 4px solid #e91e63;
+}
+
+.cheat-section.phase3 h2 {
+  background: #00bcd4;
+}
+
+.cheat-section.phase3 .code-cell {
+  background: #e0f7fa;
+  border-left: 4px solid #00bcd4;
+}
+
+.cheat-section.special h2 {
+  background: #9c27b0;
+}
+
+.cheat-section.special .code-cell {
+  background: #f3e5f5;
+  border-left: 4px solid #9c27b0;
+}
+
 /* Emergency Section */
 .cheat-section.emergency h2 {
   background: #c00;

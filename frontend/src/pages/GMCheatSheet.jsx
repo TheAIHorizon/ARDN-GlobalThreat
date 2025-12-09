@@ -74,17 +74,117 @@ function GMCheatSheet() {
         </div>
       </section>
 
-      {/* Security Codes */}
-      <section className="cheat-section">
-        <h2>🔐 SECURITY CODES (PASSWORDS)</h2>
-        <p className="section-note">Players enter these at the bottom of the main screen</p>
+      {/* Phase 1 - Entry Challenges */}
+      <section className="cheat-section phase1">
+        <h2>🚀 PHASE 1 - ENTRY CHALLENGES</h2>
+        <p className="section-note">Physical challenges before accessing the main room (5 pts each)</p>
+        <table className="cheat-table">
+          <thead>
+            <tr>
+              <th>CHALLENGE</th>
+              <th>DESCRIPTION</th>
+              <th>POINTS</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td className="code-cell">Disguise</td><td>Players must dress as technicians/agents</td><td className="effect-cell">5 pts</td></tr>
+            <tr><td className="code-cell">Decrypt Email</td><td>Decode the entry instructions</td><td className="effect-cell">5 pts</td></tr>
+            <tr><td className="code-cell">Dodge Lazers</td><td>Navigate through laser grid</td><td className="effect-cell">5 pts</td></tr>
+            <tr><td className="code-cell">Pick Locks (2)</td><td>Open locked cases/doors</td><td className="effect-cell">5 pts</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* Phase 2 - Image Clue Words */}
+      <section className="cheat-section phase2">
+        <h2>🖼️ PHASE 2 - IMAGE CLUE WORDS</h2>
+        <p className="section-note">Words hidden in sector images around the room (5 pts each, -10% to sector)</p>
+        <table className="cheat-table">
+          <thead>
+            <tr>
+              <th>CODE</th>
+              <th>TARGET SECTOR</th>
+              <th>EFFECT</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td className="code-cell">FLATLINE</td><td>Healthcare 🏥</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">POISONED</td><td>Water 💧</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">HELPLESS</td><td>Emergency 🚨</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">BANKRUPT</td><td>Financial 💰</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">EXPOSED</td><td>Government 🛡️</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">DECEIVED</td><td>Media 📺</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">MELTDOWN</td><td>Nuclear ☢️</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">BLACKOUT</td><td>Power ⚡</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">BLINDED</td><td>Satellite 🛰️</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">STARVING</td><td>Supply 📦</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">SILENCE</td><td>Telecom 📡</td><td className="effect-cell">-10%</td></tr>
+            <tr><td className="code-cell">DERAILED</td><td>Transport 🚆</td><td className="effect-cell">-10%</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* Phase 3 - Intel Document Codes */}
+      <section className="cheat-section phase3">
+        <h2>📄 PHASE 3 - INTEL DOCUMENT CODES</h2>
+        <p className="section-note">Codes from crypto challenges in Intel Documents (5 pts each)</p>
+        <table className="cheat-table">
+          <thead>
+            <tr>
+              <th>CODE</th>
+              <th>TARGET SECTOR</th>
+              <th>EFFECT</th>
+              <th>CIPHER TYPE</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td className="code-cell">SWORDFISH</td><td>Financial 💰</td><td className="effect-cell">-15%</td><td>MD5 Hash</td></tr>
+            <tr><td className="code-cell">SIGNAL_CLEAR</td><td>Telecom 📡</td><td className="effect-cell">-15%</td><td>Base64</td></tr>
+            <tr><td className="code-cell">GRID_ISOLATE</td><td>Power ⚡</td><td className="effect-cell">-20%</td><td>Hex Dump</td></tr>
+            <tr><td className="code-cell">AQUA_SAFE</td><td>Water 💧</td><td className="effect-cell">-20%</td><td>Element Symbols</td></tr>
+            <tr><td className="code-cell">FLIGHT_HALT</td><td>Transport 🚆</td><td className="effect-cell">-15%</td><td>Binary</td></tr>
+            <tr><td className="code-cell">PATIENT_ZERO</td><td>Healthcare 🏥</td><td className="effect-cell">-15%</td><td>HL7 Message</td></tr>
+            <tr><td className="code-cell">DEFCON_ALPHA</td><td>Government 🛡️</td><td className="effect-cell">-25%</td><td>XOR Cipher</td></tr>
+            <tr><td className="code-cell">RESCUE_TEAM</td><td>Emergency 🚨</td><td className="effect-cell">-20%</td><td>Morse Code</td></tr>
+            <tr><td className="code-cell">ORBIT_SYNC</td><td>Satellite 🛰️</td><td className="effect-cell">-25%</td><td>Octal</td></tr>
+            <tr><td className="code-cell">CARGO_STOP</td><td>Supply 📦</td><td className="effect-cell">-15%</td><td>ROT13</td></tr>
+            <tr><td className="code-cell">BROADCAST_OFF</td><td>Media 📺</td><td className="effect-cell">-15%</td><td>URL Encode</td></tr>
+            <tr><td className="code-cell">REACTOR_COLD</td><td>Nuclear ☢️</td><td className="effect-cell">-30%</td><td>Acrostic</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* Special Codes */}
+      <section className="cheat-section special">
+        <h2>⚡ SPECIAL CODES</h2>
+        <p className="section-note">Emergency/master codes</p>
         <table className="cheat-table">
           <thead>
             <tr>
               <th>CODE</th>
               <th>TARGET</th>
               <th>EFFECT</th>
-              <th>HINT / LOCATION</th>
+              <th>NOTES</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td className="code-cell">GLOBAL_RESET</td><td>ALL SECTORS</td><td className="effect-cell">-10%</td><td>One-time use</td></tr>
+            <tr><td className="code-cell">BACKDOOR_EXIT</td><td>ALL SECTORS</td><td className="effect-cell">-5%</td><td>Reusable emergency</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      {/* All Passwords (Dynamic from API) */}
+      <section className="cheat-section">
+        <h2>🔐 ALL SECURITY CODES (Live Status)</h2>
+        <p className="section-note">Real-time status from backend - shows if codes have been used</p>
+        <table className="cheat-table">
+          <thead>
+            <tr>
+              <th>CODE</th>
+              <th>TARGET</th>
+              <th>EFFECT</th>
+              <th>STATUS</th>
             </tr>
           </thead>
           <tbody>
@@ -93,7 +193,7 @@ function GMCheatSheet() {
                 <td className="code-cell">{code}</td>
                 <td>{pw.domain_id || 'ALL SECTORS'}</td>
                 <td className="effect-cell">-{pw.reduction_percent}%</td>
-                <td>{pw.hint || '(no hint)'}</td>
+                <td>{pw.used ? '✅ USED' : '⏳ Available'}</td>
               </tr>
             ))}
           </tbody>
