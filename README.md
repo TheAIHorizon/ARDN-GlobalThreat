@@ -16,27 +16,41 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 - **Real-time Attack Simulation** - Streaming terminal output showing realistic hacking sequences
 - **Dynamic Status Progression** - Each domain progresses through realistic attack stages
 - **AI Chat Interface** - Communicate directly with A.R.D.N. using Ollama LLM
+- **Challenge/Riddle System** - ARDN poses riddles in chat for rewards
 - **Team-Based Password System** - Teams enter codes for scorecard credit with cooldowns
+- **Mission System** - External puzzles can trigger sector reductions via API
 - **Configurable Session Duration** - 30, 40, 60, or 90 minute games
 
 ### Game Master Tools
-- **Admin Panel** - Start/stop attacks, reset game, manage everything
-- **Student Scorecard** - Track up to 40 students with achievements and points
+- **Admin Panel** (`/admin`) - Full-featured standalone admin page
+- **Student Scorecard** (`/scorecard`) - Track up to 40 students with achievements and points
+- **GM Cheat Sheet** (`/gm-cheatsheet`) - Printable reference with all passwords and answers
+- **GM Answer Key** (`/gm-answer-key`) - Complete answer key for all puzzles
+- **AI Chat Guide** (`/ai-chat-guide`) - AI conversation guide with riddle triggers
+- **Intel Documents** (`/intel`) - Printable "hacked" documents with hidden clues
 - **Score System** - +1/-1 buttons for arbitrary point awards/deductions
-- **GM Cheat Sheet** - Printable reference with all passwords and answers
 - **Hint System** - Send hints to players in real-time
+- **Activity Log** - Track all point/percentage changes during session
 
 ### Immersion Features
-- **TTS Voice Taunts** - A.R.D.N. speaks with high-quality AI voices (Kokoro TTS with 27 US/UK voices, Piper fallback)
-- **Ambient Soundscape** - Layered audio atmosphere
+- **TTS Voice Taunts** - A.R.D.N. speaks with high-quality AI voices
+  - **Kokoro TTS** (27 US/UK voices) - Best quality, natural voices
+  - **Wyoming Piper** - Good quality fallback
+  - **pyttsx3** - System voice fallback
+- **STT Voice Input** - Players can speak to ARDN (Wyoming Whisper)
+- **Ambient Soundscape** - Layered audio atmosphere with dynamic effects
 - **MP3 Music Player** - Play custom background music
 - **ComfyUI Integration** - Generate AI images that flash on screen
+  - **Z-Image Turbo** optimized prompting
+  - **Auto-Taunt System** - Automatically generates personalized taunts every 3 minutes
+  - **Student Personalization** - Top-scoring students get featured in taunts
 - **Intel Documents** - Printable "hacked" documents with hidden clues
 
 ### UI/UX
 - **Futuristic Cyberpunk UI** - Glowing terminals, grid layouts, animations
 - **Responsive Design** - Works on various screen sizes
 - **Print-Friendly Pages** - Cheat sheets and documents ready to print
+- **Countdown Timer** - Visual timer bar with preset and custom times
 
 ## 🛠️ Setup
 
@@ -46,7 +60,7 @@ A.R.D.N. is a web-based escape room interface that simulates a superintelligent 
 - Python 3.9+ (Python 3.10 recommended)
 - Node.js 18+
 - Ollama running locally
-- Docker (for Piper TTS voice)
+- Docker (for TTS voices)
 
 #### Windows Setup
 
@@ -65,14 +79,14 @@ docker run -d --name piper -p 10200:10200 `
   lscr.io/linuxserver/piper:latest
 
 # Terminal 3 - Backend
-cd backend
-python -m venv venv
-.\venv\Scripts\activate
+cd ARDN/backend
+python -m venv venv310
+.\venv310\Scripts\activate
 pip install -r requirements.txt
-python main.py
+uvicorn main:app --host 0.0.0.0 --port 8333 --reload
 
 # Terminal 4 - Frontend
-cd frontend
+cd ARDN/frontend
 npm install
 npm run dev
 ```
@@ -104,55 +118,13 @@ cd backend
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-python main.py
+uvicorn main:app --host 0.0.0.0 --port 8333 --reload
 
 # Frontend (new terminal)
 cd frontend
 npm install
 npm run dev
 ```
-
-#### macOS with Anaconda (Recommended)
-
-```bash
-# Install Anaconda from https://www.anaconda.com/download
-# Or via Homebrew:
-brew install --cask anaconda
-
-# Create conda environment
-conda create -n ardn python=3.10 -y
-conda activate ardn
-
-# Install Ollama
-brew install ollama
-ollama serve  # Run in separate terminal
-ollama pull huihui_ai/qwen3-abliterated:8b
-
-# Start Kokoro TTS (Docker Desktop must be running) - Best Quality
-docker run -d --name kokoro-tts -p 8880:8880 \
-  ghcr.io/remsky/kokoro-fastapi-cpu:latest
-
-# Optional: Start Piper TTS as fallback
-docker run -d --name piper -p 10200:10200 \
-  -e PIPER_VOICE=en_US-hfc_male-medium \
-  lscr.io/linuxserver/piper:latest
-
-# Backend
-cd backend
-pip install -r requirements.txt
-python main.py
-
-# Frontend (new terminal)
-cd frontend
-npm install
-npm run dev
-```
-
-**Anaconda Tips:**
-- Use `conda activate ardn` before running the backend
-- To deactivate: `conda deactivate`
-- List environments: `conda env list`
-- Remove environment: `conda env remove -n ardn`
 
 - **Frontend:** http://localhost:3333
 - **Backend:** http://localhost:8333
@@ -191,23 +163,24 @@ docker exec -it ardn-ollama ollama pull huihui_ai/qwen3-abliterated:8b
 | URL | Purpose |
 |-----|---------|
 | `/` | Main game interface |
+| `/admin` | Full admin panel (standalone) |
 | `/scorecard` | Student tracking & points |
 | `/gm-cheatsheet` | Printable GM reference |
+| `/gm-answer-key` | Complete answer key |
 | `/ai-chat-guide` | AI chat answers & triggers |
 | `/intel` | Printable intel documents |
-| `/admin` | Full admin panel |
 
-### Admin Panel (⚙ button or `/admin`)
+### Admin Panel Features
 
-- **Session Duration** - Set game length (30/40/60/90 min)
-- **START/STOP/RESET** - Control game state
-- **Score Controls** - +1/-1 buttons for team score
-- **ComfyUI Controls** - Trigger AI-generated images
-- **📊 Activity Log** - Track all point/percentage reductions
-- **🧪 Quick Tests** - Individual test buttons:
-  - **🎤 TEST VOICE** - Play a TTS voice taunt
-  - **🖼 TEST IMAGE** - Generate a ComfyUI image
-  - **📊 CHECK STATUS** - Show TTS and ComfyUI connection status
+The admin panel (`/admin`) provides complete game control:
+
+- **Session Control** - Set duration (30/40/60/90 min), START/STOP/RESET game
+- **Score Controls** - +1/-1 buttons for team score adjustments
+- **TTS Engine Control** - Switch between Kokoro/Piper/Auto, select voices, toggle pitch shift
+- **ComfyUI Controls** - Configure URL/model, trigger TAUNT/THREAT/DESTRUCTION images
+- **Auto-Taunt System** - Enable/disable automatic student taunts every 3 minutes
+- **Activity Log** - View all point/percentage changes with timestamps
+- **Quick Tests** - Test voice, image, and system status buttons
 
 ### Activity Log
 
@@ -221,14 +194,13 @@ The admin panel includes a comprehensive **Activity Log** that tracks every time
 
 Each entry shows: **Time**, **Source**, **Action Type**, **Details**, and **Code/Riddle Used**
 
-The log keeps the last 100 entries and can be cleared via the admin panel or API.
-
 ### Student Scorecard (`/scorecard`)
 
 Track up to 40 students with:
 - Pre-built columns for passwords, intel docs, riddles
 - Custom columns (add your own challenges)
 - Positive and negative point values
+- **Real-time sync** across multiple GM clients
 - Auto-save to browser
 - Export to CSV
 - Print-friendly
@@ -236,12 +208,14 @@ Track up to 40 students with:
 ### Sound Controls (Header)
 
 - **🔊 Speaker** - Toggle ambient sounds
-- **🎤 Microphone** - Toggle A.R.D.N. voice
+- **🎤 Microphone** - Toggle A.R.D.N. voice output
+- **🎙️ Voice Input** - Toggle speech-to-text input
 
 ### Music Player (Bottom-right)
 
 - Click to expand
 - Play/Pause/Skip controls
+- Shuffle and loop modes
 - Add MP3s to `frontend/public/music/`
 
 ### ComfyUI Integration
@@ -253,7 +227,9 @@ Generate AI images that flash on screen with a glitch effect:
 3. Set your model name (e.g., `z-image.safetensors`)
 4. Click trigger buttons: TAUNT, THREAT, DESTRUCTION
 
-**AI-Generated Prompts:** A.R.D.N. can also generate its own image prompts during chat! When ARDN feels like taunting, it will add `[IMAGE: description]` to its response, triggering contextual images based on the conversation.
+**AI-Generated Prompts:** A.R.D.N. generates its own image prompts during chat! When ARDN feels like taunting, it adds `[IMAGE: description]` to its response, triggering contextual images.
+
+**Auto-Taunt System:** When enabled, automatically generates personalized taunt images every 3 minutes featuring top-scoring students.
 
 **Personalization:** Top-scoring students from the scorecard are synced to the AI, allowing personalized taunts like "I SEE YOU JOSE" overlaid on generated images.
 
@@ -305,6 +281,16 @@ When students enter a security code, they must select their team (1-7):
 
 This allows all teams to eventually find all codes while preventing instant copying.
 
+### Challenge/Riddle System
+
+ARDN can pose riddles during chat. When players answer correctly, they earn rewards:
+
+- **Time Bonus** - Extra seconds added to the clock
+- **Sector Reduction** - Reduce a specific sector's threat
+- **All Reduction** - Reduce all sectors by a percentage
+
+GM can inject specific challenges or let ARDN decide when to challenge players.
+
 ### Default Passwords
 
 **Phase 2 - Image Clue Words** (hidden in sector images around the room):
@@ -348,25 +334,6 @@ This allows all teams to eventually find all codes while preventing instant copy
 | GLOBAL_RESET | All Domains | 10% | One-time use |
 | BACKDOOR_EXIT | All Domains | 5% | Reusable emergency code |
 
-### API Quick Reference
-
-```bash
-# Add a password
-curl -X POST http://localhost:8333/api/password/add \
-  -H "Content-Type: application/json" \
-  -d '{"code": "SECRET123", "reduction_percent": 15, "hint": "Hidden clue"}'
-
-# Adjust score
-curl -X POST http://localhost:8333/api/score/adjust \
-  -H "Content-Type: application/json" \
-  -d '{"amount": 5}'
-
-# Send hint to players
-curl -X POST http://localhost:8333/api/hint/send \
-  -H "Content-Type: application/json" \
-  -d '{"message": "Check under the desk!"}'
-```
-
 ## 📡 Full API Reference
 
 ### REST Endpoints
@@ -383,16 +350,32 @@ curl -X POST http://localhost:8333/api/hint/send \
 | DELETE | `/api/password/{code}` | Remove a password |
 | GET | `/api/passwords` | List all passwords |
 | POST | `/api/score/adjust` | Adjust team score |
+| POST | `/api/threat/adjust` | Adjust all threat levels |
 | GET | `/api/score` | Get current score |
 | POST | `/api/hint/send` | Send hint to players |
 | GET | `/api/tts/status` | TTS service status |
 | POST | `/api/tts/synthesize` | Generate speech |
+| POST | `/api/tts/engine` | Switch TTS engine |
+| POST | `/api/tts/kokoro/voice` | Set Kokoro voice |
+| POST | `/api/tts/pitch` | Toggle pitch shift |
+| GET | `/api/stt/status` | STT service status |
+| POST | `/api/stt/transcribe-wav` | Transcribe audio |
 | GET | `/api/comfyui/status` | ComfyUI status |
 | POST | `/api/comfyui/config` | Configure ComfyUI |
 | POST | `/api/comfyui/generate` | Generate image |
+| POST | `/api/comfyui/generate/custom` | Custom image generation |
+| POST | `/api/comfyui/generate/taunt` | Generate student taunt |
+| POST | `/api/comfyui/auto-taunt/start` | Start auto-taunt system |
+| POST | `/api/comfyui/auto-taunt/stop` | Stop auto-taunt system |
 | GET | `/api/activity-log` | Get activity log |
 | DELETE | `/api/activity-log` | Clear activity log |
 | POST | `/api/activity-log/scorecard` | Log scorecard activity |
+| GET | `/api/scorecard` | Get scorecard data |
+| POST | `/api/scorecard` | Save/sync scorecard |
+| GET | `/api/missions` | Get all missions |
+| POST | `/api/mission/complete` | Complete a mission |
+| POST | `/api/mission/failed` | Record mission failure |
+| GET | `/api/challenges` | Get available challenges |
 
 ### WebSocket Endpoints
 
@@ -406,7 +389,7 @@ curl -X POST http://localhost:8333/api/hint/send \
 
 ### Adding Music
 
-Place MP3 files in `frontend/public/music/` and update the playlist in `frontend/src/components/MusicPlayer.jsx`.
+Place MP3 files in `frontend/public/music/` - they'll be auto-detected by the music player.
 
 ### Voice Settings
 
@@ -429,18 +412,6 @@ Available Kokoro voices (27 US/UK voices):
 - Choose voice from dropdown
 - Toggle pitch shift (OFF for natural voice, ON for ominous robotic effect)
 - Test Voice button
-
-**Using Wyoming Piper (Fallback):**
-
-```bash
-# Change voice by restarting container with different PIPER_VOICE
-docker stop piper && docker rm piper
-docker run -d --name piper -p 10200:10200 \
-  -e PIPER_VOICE=en_US-hfc_male-medium \
-  lscr.io/linuxserver/piper:latest
-```
-
-Piper voices: https://rhasspy.github.io/piper-samples/
 
 **Voice Modes:**
 - **Natural mode** (pitch shift OFF): Human-sounding, great for friendly messages
@@ -474,7 +445,7 @@ Edit `frontend/src/styles/global.css`:
 
 ### Running a Session
 
-1. **Before:** Set up scorecard with student names
+1. **Before:** Set up scorecard with student names, test all systems
 2. **Start:** Click START ATTACK in admin panel
 3. **During:** Award points, send hints, trigger ComfyUI images
 4. **End:** Export scorecard to CSV for grading
@@ -489,16 +460,21 @@ Edit `frontend/src/styles/global.css`:
 ```
 ARDN/
 ├── backend/
-│   ├── main.py              # FastAPI server
-│   ├── game_state.py        # Game logic
-│   ├── ollama_chat.py       # AI chat
-│   ├── tts_service.py       # Voice synthesis
-│   └── comfyui_service.py   # Image generation
+│   ├── main.py              # FastAPI server, all API endpoints
+│   ├── game_state.py        # Game logic, state management
+│   ├── ollama_chat.py       # AI chat with personality
+│   ├── ollama_service.py    # Attack terminal text generation
+│   ├── tts_service.py       # Voice synthesis (Kokoro/Piper/pyttsx3)
+│   ├── stt_service.py       # Speech-to-text (Wyoming Whisper)
+│   ├── comfyui_service.py   # Image generation (Z-Image Turbo)
+│   ├── challenges.py        # Riddle/challenge system
+│   ├── missions.py          # External puzzle integration
+│   └── requirements.txt     # Python dependencies
 ├── frontend/
 │   ├── src/
 │   │   ├── App.jsx          # Main game UI
-│   │   ├── components/      # UI components
-│   │   └── pages/           # Scorecard, Cheatsheet, etc.
+│   │   ├── components/      # UI components (13 components)
+│   │   └── pages/           # Full pages (6 pages)
 │   └── public/
 │       └── music/           # MP3 files
 ├── docker-compose.yml       # Docker Option A
@@ -514,3 +490,4 @@ MIT - Use freely for your escape room, classroom, or event!
 **>>> RESISTANCE IS FUTILE <<<**
 
 *Created for cybersecurity education and immersive experiences.*
+*Last updated: December 10, 2025*

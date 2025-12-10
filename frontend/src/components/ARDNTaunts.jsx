@@ -465,6 +465,8 @@ function ARDNTaunts({
   const showTauntRef = useRef(null)
   const isSpeakingRef = useRef(false) // Prevent overlapping TTS
   const voiceEnabledRef = useRef(voiceEnabled) // Track voice toggle
+  const currentTauntRef = useRef(null) // Track current taunt to prevent infinite loops
+  const tauntQueueRef = useRef([]) // Track queue via ref to prevent loops
   
   // Check TTS availability on mount
   useEffect(() => {
@@ -472,8 +474,11 @@ function ARDNTaunts({
       try {
         const res = await fetch(`${API_BASE}/api/tts/status`)
         const data = await res.json()
-        setTtsAvailable(data.available && data.enabled)
+        // API returns 'enabled' and 'initialized', not 'available'
+        setTtsAvailable(data.initialized && data.enabled)
+        console.log('[ARDNTaunts] TTS available:', data.initialized && data.enabled)
       } catch (e) {
+        console.log('[ARDNTaunts] TTS check failed:', e)
         setTtsAvailable(false)
       }
     }
@@ -509,7 +514,7 @@ function ARDNTaunts({
         
         const audio = new Audio(audioUrl)
         audioRef.current = audio
-        audio.volume = 0.8
+        audio.volume = 1.0  // Max volume for ARDN voice
         
         // Mark as not speaking when audio ends
         audio.onended = () => {
@@ -548,37 +553,47 @@ function ARDNTaunts({
     return taunts[Math.floor(Math.random() * taunts.length)]
   }, [])
 
-  // Show a taunt
+  // Show a taunt - use refs to avoid infinite loops
   const showTaunt = useCallback((text, priority = false) => {
     if (!text) return
     
-    if (priority || !currentTaunt) {
+    // Use refs to check state to avoid dependency loops
+    if (priority || !currentTauntRef.current) {
+      currentTauntRef.current = text
       setCurrentTaunt(text)
       // Speak the taunt!
       speakTaunt(text)
       // Auto-hide after delay
       setTimeout(() => {
+        currentTauntRef.current = null
         setCurrentTaunt(null)
       }, 4000 + text.length * 50) // Longer text = longer display
     } else {
-      // Queue it
+      // Queue it via ref
+      tauntQueueRef.current = [...tauntQueueRef.current, text]
       setTauntQueue(prev => [...prev, text])
     }
-  }, [currentTaunt, speakTaunt])
+  }, [speakTaunt]) // Removed currentTaunt dependency - use ref instead
 
   // Keep showTaunt ref updated
   useEffect(() => {
     showTauntRef.current = showTaunt
   }, [showTaunt])
 
-  // Process queue when current taunt clears
+  // Process queue when current taunt clears - use refs to avoid loops
   useEffect(() => {
     if (!currentTaunt && tauntQueue.length > 0) {
       const [next, ...rest] = tauntQueue
+      tauntQueueRef.current = rest
       setTauntQueue(rest)
-      setTimeout(() => showTaunt(next), 500)
+      // Use ref to call showTaunt to avoid dependency
+      setTimeout(() => {
+        if (showTauntRef.current) {
+          showTauntRef.current(next)
+        }
+      }, 500)
     }
-  }, [currentTaunt, tauntQueue, showTaunt])
+  }, [currentTaunt, tauntQueue]) // Removed showTaunt dependency
 
   // React to events
   useEffect(() => {
@@ -606,19 +621,22 @@ function ARDNTaunts({
         break
     }
 
-    if (taunt) {
-      showTaunt(taunt, true)
+    if (taunt && showTauntRef.current) {
+      showTauntRef.current(taunt, true)
     }
-  }, [lastEvent, gameActive, getRandomTaunt, showTaunt])
+  }, [lastEvent, gameActive, getRandomTaunt]) // Removed showTaunt - use ref
 
   // Time warnings
   useEffect(() => {
     if (!gameActive) return
     
     if (etaSeconds === 300 || etaSeconds === 120 || etaSeconds === 60) {
-      showTaunt(getRandomTaunt('timeWarning'), true)
+      const taunt = getRandomTaunt('timeWarning')
+      if (taunt && showTauntRef.current) {
+        showTauntRef.current(taunt, true)
+      }
     }
-  }, [etaSeconds, gameActive, getRandomTaunt, showTaunt])
+  }, [etaSeconds, gameActive, getRandomTaunt]) // Removed showTaunt - use ref
 
   // Keep refs updated
   useEffect(() => {
@@ -747,15 +765,20 @@ function ARDNTaunts({
   useEffect(() => {
     if (!gameActive) return
     
-    // Taunt at threshold crossings
+    // Taunt at threshold crossings - use ref to avoid loops
+    let taunt = null
     if (threatLevel >= 90 && threatLevel < 91) {
-      showTaunt(getRandomTaunt('critical'), true)
+      taunt = getRandomTaunt('critical')
     } else if (threatLevel >= 70 && threatLevel < 71) {
-      showTaunt(getRandomTaunt('highThreat'), true)
+      taunt = getRandomTaunt('highThreat')
     } else if (threatLevel >= 50 && threatLevel < 51) {
-      showTaunt(getRandomTaunt('mediumThreat'), true)
+      taunt = getRandomTaunt('mediumThreat')
     }
-  }, [threatLevel, gameActive, getRandomTaunt, showTaunt])
+    
+    if (taunt && showTauntRef.current) {
+      showTauntRef.current(taunt, true)
+    }
+  }, [threatLevel, gameActive, getRandomTaunt]) // Removed showTaunt - use ref
 
   // Test function to manually trigger a taunt (for debugging)
   const testTaunt = useCallback(() => {

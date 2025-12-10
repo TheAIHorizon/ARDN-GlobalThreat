@@ -17,6 +17,72 @@ import { useWebSocket } from './hooks/useWebSocket'
 import { useSoundSystem } from './hooks/useSoundSystem'
 import { WS_STATE } from './config'
 
+// Countdown Timer Component
+function CountdownTimer({ initialMinutes = 20 }) {
+  const [timeLeft, setTimeLeft] = useState(initialMinutes * 60)
+  const [isRunning, setIsRunning] = useState(false)
+  const [initialTime, setInitialTime] = useState(initialMinutes * 60)
+  
+  useEffect(() => {
+    let interval = null
+    if (isRunning && timeLeft > 0) {
+      interval = setInterval(() => {
+        setTimeLeft(prev => prev - 1)
+      }, 1000)
+    } else if (timeLeft === 0) {
+      setIsRunning(false)
+    }
+    return () => clearInterval(interval)
+  }, [isRunning, timeLeft])
+  
+  const minutes = Math.floor(timeLeft / 60)
+  const seconds = timeLeft % 60
+  const percentLeft = (timeLeft / initialTime) * 100
+  
+  // Color based on time remaining
+  let timerColor = '#39ff14' // Green
+  if (percentLeft < 25) {
+    timerColor = '#ff2a2a' // Red
+  } else if (percentLeft < 50) {
+    timerColor = '#ffaa00' // Orange/Yellow
+  }
+  
+  const toggleTimer = () => setIsRunning(!isRunning)
+  const resetTimer = () => {
+    setTimeLeft(initialTime)
+    setIsRunning(false)
+  }
+  const setTime = (mins) => {
+    setInitialTime(mins * 60)
+    setTimeLeft(mins * 60)
+    setIsRunning(false)
+  }
+  
+  return (
+    <div className="countdown-timer-bar">
+      <div className="timer-controls">
+        <button onClick={() => setTime(10)} className={initialTime === 600 ? 'active' : ''}>10m</button>
+        <button onClick={() => setTime(15)} className={initialTime === 900 ? 'active' : ''}>15m</button>
+        <button onClick={() => setTime(20)} className={initialTime === 1200 ? 'active' : ''}>20m</button>
+        <button onClick={() => setTime(30)} className={initialTime === 1800 ? 'active' : ''}>30m</button>
+      </div>
+      <div 
+        className="timer-display" 
+        style={{ color: timerColor, textShadow: `0 0 20px ${timerColor}, 0 0 40px ${timerColor}` }}
+        onClick={toggleTimer}
+      >
+        {String(minutes).padStart(2, '0')}:{String(seconds).padStart(2, '0')}
+      </div>
+      <div className="timer-actions">
+        <button onClick={toggleTimer} className={isRunning ? 'running' : 'paused'}>
+          {isRunning ? '⏸ PAUSE' : '▶ START'}
+        </button>
+        <button onClick={resetTimer} className="reset">↻ RESET</button>
+      </div>
+    </div>
+  )
+}
+
 function App() {
   const [gameState, setGameState] = useState(null)
   const [selectedDomain, setSelectedDomain] = useState(null)
@@ -367,6 +433,9 @@ function App() {
         </div>
       </header>
       
+      {/* Countdown Timer Bar */}
+      <CountdownTimer initialMinutes={20} />
+      
       {/* Admin Panel */}
       <AnimatePresence>
         {showAdmin && (
@@ -502,6 +571,36 @@ function App() {
                   {comfySettings.generating ? '⏳' : '💀'} DESTRUCTION
                 </button>
               </div>
+              
+              {/* Custom Taunt Input */}
+              <div className="custom-taunt-row">
+                <input 
+                  type="text"
+                  id="customTauntInput"
+                  placeholder="I SEE YOU [NAME] - [MESSAGE]"
+                  className="comfy-input custom-taunt-input"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && e.target.value.trim()) {
+                      triggerComfyUI('taunt', e.target.value.trim())
+                      e.target.value = ''
+                    }
+                  }}
+                />
+                <button 
+                  className={`btn-comfy btn-send-taunt ${comfySettings.generating ? 'generating' : ''}`}
+                  onClick={() => {
+                    const input = document.getElementById('customTauntInput')
+                    if (input.value.trim()) {
+                      triggerComfyUI('taunt', input.value.trim())
+                      input.value = ''
+                    }
+                  }}
+                  disabled={!comfySettings.connected || comfySettings.generating}
+                >
+                  {comfySettings.generating ? '⏳' : '📸'} SEND
+                </button>
+              </div>
+              
               {comfySettings.generating && (
                 <div className="comfy-generating-notice">
                   🎨 Generating image... (~20s)
@@ -615,26 +714,20 @@ function App() {
       <main className="main-content">
         {/* Domain Grid / World Map */}
         <section className="domains-section">
-          <div className="section-header">
-            <h2 className="section-title">
-              <span className="title-icon">◈</span>
-              CRITICAL INFRASTRUCTURE STATUS
-              <span className="title-icon">◈</span>
-            </h2>
+          <div className="section-header compact">
+            <span className="mini-title">⚡ INFRASTRUCTURE</span>
             <div className="view-toggle">
               <button 
                 className={`toggle-btn ${viewMode === 'grid' ? 'active' : ''}`}
                 onClick={() => setViewMode('grid')}
               >
-                <span className="toggle-icon">▦</span>
-                GRID
+                ▦
               </button>
               <button 
                 className={`toggle-btn ${viewMode === 'map' ? 'active' : ''}`}
                 onClick={() => setViewMode('map')}
               >
-                <span className="toggle-icon">🌐</span>
-                MAP
+                🌐
               </button>
             </div>
           </div>

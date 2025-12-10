@@ -46,7 +46,7 @@ class Password:
 
 class GameState:
     # Cooldown time between teams using the same password (in seconds)
-    PASSWORD_TEAM_COOLDOWN_SECONDS = 15 * 60  # 15 minutes
+    PASSWORD_TEAM_COOLDOWN_SECONDS = 10 * 60  # 10 minutes
     
     def __init__(self):
         self.domains: Dict[str, Domain] = self._init_domains()
@@ -72,6 +72,11 @@ class GameState:
         
         # Activity log - tracks all point/percentage changes
         self.activity_log: List[ActivityLogEntry] = []
+        
+        # Scorecard data (synced across all GMs)
+        self.scorecard_students: List[Dict] = []
+        self.scorecard_columns: List[Dict] = []
+        self.scorecard_version: int = 0  # Increments on each change
         
         # Initialize default passwords
         self._init_default_passwords()
@@ -424,7 +429,25 @@ class GameState:
             "SILENCE": "phase2_silence",
             "DERAILED": "phase2_derailed",
         }
-        return phase2_map.get(code.upper())
+        
+        # Map intel doc codes to phase3 scorecard IDs
+        phase3_map = {
+            "SWORDFISH": "intel_1",
+            "SIGNAL_CLEAR": "intel_2",
+            "GRID_ISOLATE": "intel_3",
+            "AQUA_SAFE": "intel_4",
+            "FLIGHT_HALT": "intel_5",
+            "PATIENT_ZERO": "intel_6",
+            "DEFCON_ALPHA": "intel_7",
+            "RESCUE_TEAM": "intel_8",
+            "ORBIT_SYNC": "intel_9",
+            "CARGO_STOP": "intel_10",
+            "BROADCAST_OFF": "intel_2",  # Reusing some IDs
+            "REACTOR_COLD": "intel_3",
+        }
+        
+        code_upper = code.upper()
+        return phase2_map.get(code_upper) or phase3_map.get(code_upper)
     
     def set_domain_compromise(self, domain_id: str, percent: float) -> bool:
         """Directly set a domain's compromise percentage."""
@@ -666,6 +689,30 @@ class GameState:
         for domain in self.domains.values():
             domain.is_locked = False
             domain.is_secured = False
+    
+    # ═══════════════════════════════════════════════════════════════════════════
+    # SCORECARD SYNC - Real-time sync across all GM clients
+    # ═══════════════════════════════════════════════════════════════════════════
+    
+    def update_scorecard(self, students: List[Dict], columns: List[Dict]) -> int:
+        """Update scorecard data and increment version."""
+        self.scorecard_students = students
+        self.scorecard_columns = columns
+        self.scorecard_version += 1
+        print(f"[SCORECARD] Updated v{self.scorecard_version} - {len(students)} students, {len(columns)} columns")
+        return self.scorecard_version
+    
+    def get_scorecard(self) -> Dict:
+        """Get current scorecard data."""
+        return {
+            "students": self.scorecard_students,
+            "columns": self.scorecard_columns,
+            "version": self.scorecard_version
+        }
+    
+    def get_scorecard_version(self) -> int:
+        """Get current scorecard version number."""
+        return self.scorecard_version
 
 
 # Global game state instance

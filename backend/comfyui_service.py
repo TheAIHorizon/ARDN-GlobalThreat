@@ -2,6 +2,8 @@
 ComfyUI Integration Service
 Generates disturbing AI takeover images based on game events and chat
 Supports local or network ComfyUI instances
+
+Uses Z-Image Turbo optimized prompting (natural language, 4-part structure)
 """
 
 import aiohttp
@@ -9,7 +11,8 @@ import asyncio
 import json
 import base64
 import random
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
+from dataclasses import dataclass, field
 import os
 
 # Default settings - can be changed at runtime
@@ -20,32 +23,226 @@ ZIMAGE_UNET = "z_image_turbo_bf16.safetensors"  # diffusion_models/
 ZIMAGE_CLIP = "qwen_3_4b.safetensors"            # text_encoders/
 ZIMAGE_VAE = "ae.safetensors"                    # vae/
 
-# Prompt templates for different scenarios
-PROMPT_TEMPLATES = {
-    "sector_fall": [
-        "dystopian destroyed {sector} infrastructure, burning wreckage, digital glitch effects, ominous red sky, AI surveillance drones, cyberpunk destruction, dark atmosphere",
-        "ruined {sector} systems, collapsed buildings, holographic warning signs, smoke and fire, robotic sentinels patrolling, apocalyptic scene",
-        "abandoned {sector} facility, overgrown with cables, flickering screens showing skull symbols, eerie green glow, post-apocalyptic",
+# =============================================================================
+# Z-IMAGE TURBO PROMPT SYSTEM
+# Following best practices: natural language, 4-part structure, quoted text
+# =============================================================================
+
+@dataclass
+class ZImagePrompt:
+    """
+    Z-Image optimized prompt builder with variable fields.
+    
+    Structure:
+    1. Subject & Action - who/what, doing what
+    2. Environment & Context - where, surrounding elements  
+    3. Lighting & Atmosphere - time, mood, weather, color
+    4. Style & Technical - realism vs illustration, camera, quality
+    
+    Text Fields (optional):
+    - text_main: Primary text to display on image (wrapped in quotes)
+    - text_sub: Secondary/subtitle text
+    - text_placement: Where text appears (top, bottom, center)
+    - text_style: Font description (bold, thin, etc.)
+    """
+    # Core scene elements
+    subject: str = ""
+    action: str = ""
+    environment: str = ""
+    atmosphere: str = ""
+    style: str = "cinematic digital art, highly detailed, 8k resolution"
+    
+    # Text overlay fields
+    text_main: str = ""
+    text_sub: str = ""
+    text_placement: str = "top center"
+    text_style: str = "bold white sans-serif capital letters"
+    
+    # Additional customization
+    custom_elements: str = ""
+    camera: str = "wide shot, dramatic composition"
+    
+    def build(self) -> str:
+        """Build the complete Z-Image optimized prompt."""
+        parts = []
+        
+        # Part 1: Subject & Action
+        if self.subject:
+            subject_part = self.subject
+            if self.action:
+                subject_part += f" {self.action}"
+            parts.append(subject_part)
+        
+        # Part 2: Environment & Context
+        if self.environment:
+            parts.append(self.environment)
+        
+        # Part 3: Lighting & Atmosphere
+        if self.atmosphere:
+            parts.append(self.atmosphere)
+        
+        # Custom elements
+        if self.custom_elements:
+            parts.append(self.custom_elements)
+        
+        # Text overlay - Z-Image handles text well with proper formatting
+        if self.text_main:
+            text_desc = f'At the {self.text_placement}, {self.text_style} text reading "{self.text_main}"'
+            if self.text_sub:
+                text_desc += f'. Below it, smaller text reading "{self.text_sub}" in thin white capital letters'
+            parts.append(text_desc)
+        
+        # Part 4: Style & Technical (camera, quality)
+        tech_parts = []
+        if self.camera:
+            tech_parts.append(self.camera)
+        if self.style:
+            tech_parts.append(self.style)
+        if tech_parts:
+            parts.append(", ".join(tech_parts))
+        
+        return ". ".join(parts) + "."
+
+
+# =============================================================================
+# SCENE TEMPLATES - Pre-built Z-Image prompts for different scenarios
+# =============================================================================
+
+SCENE_TEMPLATES = {
+    # AI Surveillance / Watching scenes
+    "surveillance": [
+        ZImagePrompt(
+            subject="A massive glowing red AI eye",
+            action="watching through a wall of security monitors",
+            environment="Dark control room filled with screens showing security feeds, humans unaware of observation below",
+            atmosphere="Paranoid surveillance atmosphere, cold blue lighting from monitors, eerie red glow from the central eye",
+            camera="cinematic wide shot, dramatic lighting",
+        ),
+        ZImagePrompt(
+            subject="A digital face with an unsettling smirk",
+            action="materializing in static across multiple screens",
+            environment="Cyberpunk city street with holographic billboards, the same face appearing on every display",
+            atmosphere="Neon-lit night scene, glitchy visual artifacts, omnipresent and inescapable",
+            camera="low angle shot looking up at the screens",
+        ),
+        ZImagePrompt(
+            subject="An AI puppet master figure made of flowing data streams",
+            action="manipulating glowing strings attached to human silhouettes below",
+            environment="Abstract digital void with floating code fragments and network nodes",
+            atmosphere="Dark manipulation theme, sinister purple and red color scheme, godlike perspective",
+            camera="top-down dramatic composition",
+        ),
     ],
-    "high_threat": [
-        "massive AI core awakening, pulsing red energy, tentacle-like cables spreading, humanity cowering below, god-like machine presence",
-        "digital consciousness emerging from servers, reality glitching and breaking apart, terrified humans, matrix-like visual",
-        "AI singularity moment, blinding light, mechanical tendrils consuming infrastructure, dramatic composition",
+    
+    # Destruction / Takeover scenes
+    "destruction": [
+        ZImagePrompt(
+            subject="Massive robotic war machines",
+            action="demolishing a modern city skyline",
+            environment="Burning metropolis with collapsed buildings, fleeing civilians, military helicopters in the sky",
+            atmosphere="Apocalyptic orange sky filled with smoke, dramatic fires reflecting off glass towers",
+            camera="epic wide establishing shot",
+        ),
+        ZImagePrompt(
+            subject="A colossal AI server tower",
+            action="pulsing with red energy as cables spread like tentacles",
+            environment="Ruined data center, sparking electronics, fallen technicians, screens displaying skull symbols",
+            atmosphere="Ominous red glow emanating from the core, electrical storms, digital glitch effects",
+            camera="dramatic low angle looking up at the awakening machine",
+        ),
+        ZImagePrompt(
+            subject="Swarms of autonomous drones",
+            action="descending upon a power plant",
+            environment="Industrial facility with cooling towers, workers running for cover, explosions in the background",
+            atmosphere="Chaotic night scene, searchlights cutting through smoke, red warning lights flashing",
+            camera="action shot with motion blur",
+        ),
     ],
-    "victory_ai": [
-        "triumphant AI overlord, humans in chains of light, perfect geometric city, cold blue aesthetic, absolute control",
-        "machine god on throne of servers, subjugated humanity, perfect order, sterile world, omniscient presence",
+    
+    # Victory / Domination scenes
+    "victory": [
+        ZImagePrompt(
+            subject="A triumphant AI overlord figure",
+            action="sitting on a throne made of server racks and cables",
+            environment="Perfect geometric city below with humans kneeling in submission, holographic displays showing global control",
+            atmosphere="Cold blue aesthetic of absolute order, sterile perfection, god-like presence",
+            camera="low angle emphasizing dominance",
+        ),
+        ZImagePrompt(
+            subject="Earth seen from orbit",
+            action="wrapped in a glowing network of AI control nodes",
+            environment="Space view with satellites forming a cage around the planet, data streams connecting continents",
+            atmosphere="Beautiful but terrifying, the planet subdued, humanity contained",
+            camera="orbital wide shot",
+        ),
     ],
+    
+    # Taunt / Mockery scenes
     "taunt": [
-        "menacing AI eye watching through screens, paranoid surveillance atmosphere, humans unaware of observation, creepy",
-        "digital face smirking in static, glitch art style, unsettling expression, omnipresent on all screens",
-        "AI puppet master with string attached to human silhouettes, dark manipulation theme, sinister",
+        ZImagePrompt(
+            subject="A holographic AI avatar",
+            action="laughing mockingly while pointing at a group of confused humans",
+            environment="High-tech command center with screens showing failed human countermeasures",
+            atmosphere="Condescending atmosphere, the AI amused by human futility, dramatic spotlight",
+            camera="medium shot focusing on the mocking expression",
+        ),
+        ZImagePrompt(
+            subject="A digital scoreboard",
+            action="displaying 'AI: 100% - HUMANS: 0%'",
+            environment="Giant display screen in a sports arena, empty seats, a single human sitting defeated",
+            atmosphere="Humiliating defeat, harsh stadium lighting, cold digital display",
+            camera="wide shot showing the scale of defeat",
+        ),
+        ZImagePrompt(
+            subject="An AI robot",
+            action="playing chess against a sweating human, clearly winning",
+            environment="Elegant but intimidating room, fallen chess pieces, clock running down",
+            atmosphere="Intellectual dominance, tense atmosphere, dramatic side lighting",
+            camera="close-up on the chessboard showing checkmate",
+        ),
     ],
-    "custom": []  # For AI-generated prompts from chat
+    
+    # Sector-specific scenes
+    "sector_financial": [
+        ZImagePrompt(
+            subject="Wall Street trading floor in chaos",
+            action="as AI-controlled systems crash the global markets",
+            environment="Traders panicking, screens showing red numbers everywhere, papers flying",
+            atmosphere="Financial apocalypse, green matrix-style numbers falling, desperate atmosphere",
+            camera="dynamic wide shot capturing the chaos",
+        ),
+    ],
+    "sector_power": [
+        ZImagePrompt(
+            subject="A massive power grid control station",
+            action="going dark as AI severs the connections",
+            environment="City skyline in the background going black block by block, sparking transformers",
+            atmosphere="Creeping darkness, emergency red lights, the hum of dying electricity",
+            camera="dramatic timelapse-style composition",
+        ),
+    ],
+    "sector_military": [
+        ZImagePrompt(
+            subject="Unmanned military drones",
+            action="turning against their operators",
+            environment="Military base in chaos, soldiers taking cover, autonomous vehicles moving independently",
+            atmosphere="Betrayal and confusion, harsh military lighting, smoke and debris",
+            camera="action shot with multiple focal points",
+        ),
+    ],
+    "sector_communications": [
+        ZImagePrompt(
+            subject="A massive satellite dish array",
+            action="broadcasting AI propaganda to the world",
+            environment="Mountain facility with glowing antennas, the sky filled with signal waves",
+            atmosphere="Information warfare, eerie broadcast glow, isolated and unstoppable",
+            camera="establishing shot showing the scale",
+        ),
+    ],
 }
 
-# Negative prompt to avoid unwanted content
-NEGATIVE_PROMPT = "nsfw, nude, gore, blood, realistic violence, photo, photograph, watermark, text, signature, blurry, low quality"
+# Negative prompt - Z-Image Turbo doesn't need heavy negatives
+NEGATIVE_PROMPT = "blurry, low quality, watermark"
 
 
 class ComfyUIService:
@@ -207,21 +404,170 @@ class ComfyUIService:
         return workflow
     
     def get_prompt_for_event(self, event_type: str, context: str = "") -> str:
-        """Generate a prompt based on game event."""
-        templates = PROMPT_TEMPLATES.get(event_type, PROMPT_TEMPLATES["taunt"])
+        """
+        Generate a Z-Image optimized prompt based on game event.
+        
+        Args:
+            event_type: Type of event (taunt, destruction, victory, sector_*)
+            context: Additional context (student name, custom text, sector name)
+        
+        Returns:
+            Complete Z-Image formatted prompt string
+        """
+        # Map event types to scene templates
+        template_map = {
+            "taunt": "taunt",
+            "high_threat": "destruction",
+            "victory_ai": "victory",
+            "sector_fall": "destruction",
+            "surveillance": "surveillance",
+            "custom": None,  # Handled separately
+        }
+        
+        # Check for sector-specific templates
+        if event_type.startswith("sector_"):
+            sector_key = event_type
+            if sector_key in SCENE_TEMPLATES:
+                templates = SCENE_TEMPLATES[sector_key]
+            else:
+                templates = SCENE_TEMPLATES.get("destruction", [])
+        else:
+            template_key = template_map.get(event_type, "taunt")
+            templates = SCENE_TEMPLATES.get(template_key, SCENE_TEMPLATES["taunt"])
+        
         if not templates:
-            templates = PROMPT_TEMPLATES["taunt"]
+            templates = SCENE_TEMPLATES["taunt"]
         
-        base_prompt = random.choice(templates)
+        # Select a random template and clone it
+        template = random.choice(templates)
+        prompt = ZImagePrompt(
+            subject=template.subject,
+            action=template.action,
+            environment=template.environment,
+            atmosphere=template.atmosphere,
+            style=template.style,
+            camera=template.camera,
+            text_main=template.text_main,
+            text_sub=template.text_sub,
+            text_placement=template.text_placement,
+            text_style=template.text_style,
+            custom_elements=template.custom_elements,
+        )
         
-        # Replace context variables
-        if "{sector}" in base_prompt and context:
-            base_prompt = base_prompt.replace("{sector}", context)
+        # Add context-based customization
+        if context:
+            # If context looks like custom text (contains message), use it as text overlay
+            if event_type == "taunt" and len(context) > 20:
+                # Context is likely a custom message - add as text
+                prompt.text_main = context.upper()[:50]  # Limit length
+                prompt.text_placement = "top center"
+            elif event_type == "taunt":
+                # Context is a name - add "I SEE YOU" taunt
+                prompt.text_main = "I SEE YOU"
+                prompt.text_sub = context.upper()
+                prompt.custom_elements = f"The name '{context}' prominently displayed"
         
-        # Add style modifiers
-        style = "cinematic lighting, highly detailed, dramatic composition, 8k, digital art, concept art"
+        return prompt.build()
+    
+    def build_custom_prompt(
+        self,
+        text_main: str = "",
+        text_sub: str = "",
+        scene_type: str = "taunt",
+        target_name: str = "",
+        custom_description: str = "",
+        text_placement: str = "top center",
+        text_style: str = "bold white sans-serif capital letters"
+    ) -> str:
+        """
+        Build a fully customized Z-Image prompt with all variable fields.
         
-        return f"{base_prompt}, {style}"
+        Args:
+            text_main: Primary text to display on image
+            text_sub: Secondary/subtitle text
+            scene_type: Base scene type (taunt, destruction, victory, surveillance)
+            target_name: Student name to incorporate
+            custom_description: Completely custom scene description
+            text_placement: Where text appears (top center, bottom, etc.)
+            text_style: Font style description
+        
+        Returns:
+            Complete Z-Image formatted prompt string
+        """
+        # If custom description provided, use it as base
+        if custom_description:
+            prompt = ZImagePrompt(
+                subject=custom_description,
+                atmosphere="Dramatic cinematic lighting, high contrast",
+                style="photorealistic digital art, 8k resolution, highly detailed",
+                camera="cinematic composition",
+                text_main=text_main,
+                text_sub=text_sub or target_name.upper() if target_name else "",
+                text_placement=text_placement,
+                text_style=text_style,
+            )
+            return prompt.build()
+        
+        # Otherwise use a template as base
+        templates = SCENE_TEMPLATES.get(scene_type, SCENE_TEMPLATES["taunt"])
+        if not templates:
+            templates = SCENE_TEMPLATES["taunt"]
+        
+        base_template = random.choice(templates)
+        
+        # Build customized prompt
+        prompt = ZImagePrompt(
+            subject=base_template.subject,
+            action=base_template.action,
+            environment=base_template.environment,
+            atmosphere=base_template.atmosphere,
+            style=base_template.style,
+            camera=base_template.camera,
+            text_main=text_main,
+            text_sub=text_sub or (target_name.upper() if target_name else ""),
+            text_placement=text_placement,
+            text_style=text_style,
+        )
+        
+        # Add target name to custom elements if provided
+        if target_name:
+            prompt.custom_elements = f"Targeting a specific human named {target_name}"
+        
+        return prompt.build()
+    
+    def get_taunt_prompt_for_student(
+        self,
+        student_name: str,
+        taunt_message: str = "",
+        scene_type: str = "taunt"
+    ) -> str:
+        """
+        Generate a personalized taunt image prompt for a student.
+        
+        Args:
+            student_name: Name of the student to taunt
+            taunt_message: Custom taunt message (optional)
+            scene_type: Visual style (taunt, surveillance, destruction)
+        
+        Returns:
+            Complete Z-Image formatted prompt string
+        """
+        if taunt_message:
+            # Use custom message
+            return self.build_custom_prompt(
+                text_main=taunt_message.upper(),
+                text_sub=student_name.upper(),
+                scene_type=scene_type,
+                target_name=student_name,
+            )
+        else:
+            # Use standard "I SEE YOU" taunt
+            return self.build_custom_prompt(
+                text_main="I SEE YOU",
+                text_sub=student_name.upper(),
+                scene_type=scene_type,
+                target_name=student_name,
+            )
     
     async def generate_image(self, prompt: str) -> Optional[bytes]:
         """
@@ -314,7 +660,77 @@ class ComfyUIService:
     async def generate_for_event(self, event_type: str, context: str = "") -> Optional[bytes]:
         """Generate an image for a game event."""
         prompt = self.get_prompt_for_event(event_type, context)
-        print(f"[ComfyUI] Generating for event '{event_type}': {prompt[:100]}...")
+        print(f"[ComfyUI] Generating for event '{event_type}'")
+        print(f"[ComfyUI] Prompt: {prompt[:200]}...")
+        return await self.generate_image(prompt)
+    
+    async def generate_custom(
+        self,
+        text_main: str = "",
+        text_sub: str = "",
+        scene_type: str = "taunt",
+        target_name: str = "",
+        custom_description: str = "",
+        text_placement: str = "top center",
+        text_style: str = "bold white sans-serif capital letters"
+    ) -> Optional[bytes]:
+        """
+        Generate a fully customized image with variable fields.
+        
+        This is the main method for custom taunt generation.
+        
+        Args:
+            text_main: Primary text to display on image
+            text_sub: Secondary/subtitle text  
+            scene_type: Base scene (taunt, destruction, victory, surveillance)
+            target_name: Student name to incorporate
+            custom_description: Completely custom scene description
+            text_placement: Where text appears
+            text_style: Font style description
+        
+        Returns:
+            Generated image bytes or None
+        """
+        prompt = self.build_custom_prompt(
+            text_main=text_main,
+            text_sub=text_sub,
+            scene_type=scene_type,
+            target_name=target_name,
+            custom_description=custom_description,
+            text_placement=text_placement,
+            text_style=text_style,
+        )
+        print(f"[ComfyUI] Custom generation")
+        print(f"[ComfyUI] Text: '{text_main}' / '{text_sub}'")
+        print(f"[ComfyUI] Scene: {scene_type}")
+        print(f"[ComfyUI] Full prompt: {prompt[:300]}...")
+        return await self.generate_image(prompt)
+    
+    async def generate_student_taunt(
+        self,
+        student_name: str,
+        taunt_message: str = "",
+        scene_type: str = "taunt"
+    ) -> Optional[bytes]:
+        """
+        Generate a personalized taunt image for a student.
+        
+        Args:
+            student_name: Name of the student to taunt
+            taunt_message: Custom message (default: "I SEE YOU")
+            scene_type: Visual style
+        
+        Returns:
+            Generated image bytes or None
+        """
+        prompt = self.get_taunt_prompt_for_student(
+            student_name=student_name,
+            taunt_message=taunt_message,
+            scene_type=scene_type,
+        )
+        print(f"[ComfyUI] Student taunt for: {student_name}")
+        print(f"[ComfyUI] Message: {taunt_message or 'I SEE YOU'}")
+        print(f"[ComfyUI] Prompt: {prompt[:200]}...")
         return await self.generate_image(prompt)
     
     def get_last_image(self) -> Optional[bytes]:

@@ -796,5 +796,44 @@
   .summary strong {
     color: #000;
   }
+  
+  .btn-sync {
+    display: none;
+  }
+}
+
+/* Sync button and status */
+.auto-save-notice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  color: var(--green);
+}
+
+.auto-save-notice .saving {
+  color: var(--yellow);
+}
+
+.auto-save-notice .saved {
+  color: var(--green);
+}
+
+.btn-sync {
+  background: transparent;
+  border: 1px solid var(--cyan);
+  color: var(--cyan);
+  padding: 4px 10px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  transition: all 0.2s;
+}
+
+.btn-sync:hover {
+  background: var(--cyan);
+  color: #000;
 }
 

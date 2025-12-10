@@ -56,6 +56,115 @@ class ConnectionManager:
 manager = ConnectionManager()
 
 
+# ═══════════════════════════════════════════════════════════════════════════════
+# AUTOMATIC TAUNT IMAGE SYSTEM - Generates images every 3 minutes for top students
+# ═══════════════════════════════════════════════════════════════════════════════
+import random
+from datetime import datetime, timedelta
+
+class AutoTauntManager:
+    def __init__(self):
+        self.taunted_students = set()  # Names of recently taunted students
+        self.taunt_history = []  # List of (name, timestamp) tuples
+        self.enabled = False
+        self.interval_seconds = 180  # 3 minutes
+        self._task = None
+    
+    def get_next_target(self) -> Optional[str]:
+        """Get a top student who hasn't been taunted recently."""
+        # Clean up old taunts (older than 30 minutes)
+        cutoff = datetime.now() - timedelta(minutes=30)
+        self.taunt_history = [(name, ts) for name, ts in self.taunt_history if ts > cutoff]
+        self.taunted_students = {name for name, ts in self.taunt_history}
+        
+        # Get top students
+        top_students = game_state.get_top_students(limit=10)
+        if not top_students:
+            return None
+        
+        # Find students who haven't been taunted recently
+        available = [s.get("name", "").strip() for s in top_students 
+                     if s.get("name", "").strip() and s.get("name", "").strip().upper() not in 
+                     {n.upper() for n in self.taunted_students}]
+        
+        if not available:
+            # Everyone has been taunted, reset and pick from top 3
+            self.taunted_students.clear()
+            self.taunt_history.clear()
+            available = [s.get("name", "").strip() for s in top_students[:3] if s.get("name", "").strip()]
+        
+        if available:
+            target = random.choice(available)
+            self.taunted_students.add(target.upper())
+            self.taunt_history.append((target.upper(), datetime.now()))
+            return target
+        return None
+    
+    async def generate_taunt_image(self, target_name: str):
+        """Generate a taunt image for a specific student."""
+        if not comfyui_service.enabled or comfyui_service.is_generating():
+            print(f"[AutoTaunt] Skipping - ComfyUI busy or disabled")
+            return
+        
+        connected = await comfyui_service.check_connection()
+        if not connected:
+            print(f"[AutoTaunt] Skipping - ComfyUI not connected")
+            return
+        
+        context = f'menacing text overlay "I SEE YOU {target_name.upper()}", AI watching, surveillance, warning message'
+        print(f"[AutoTaunt] Generating image for: {target_name}")
+        
+        try:
+            image_bytes = await comfyui_service.generate_for_event("taunt", context)
+            if image_bytes:
+                import base64
+                image_b64 = base64.b64encode(image_bytes).decode('utf-8')
+                await manager.broadcast({
+                    "type": "comfyui_image",
+                    "data": {
+                        "image": image_b64,
+                        "event_type": "auto_taunt",
+                        "context": f"Taunting {target_name}"
+                    }
+                })
+                print(f"[AutoTaunt] ✅ Image sent for {target_name}")
+        except Exception as e:
+            print(f"[AutoTaunt] Error: {e}")
+    
+    async def _run_loop(self):
+        """Background loop that generates taunt images."""
+        while self.enabled:
+            await asyncio.sleep(self.interval_seconds)
+            
+            if not self.enabled or not game_state.game_active:
+                continue
+            
+            target = self.get_next_target()
+            if target:
+                await self.generate_taunt_image(target)
+    
+    def start(self):
+        """Start the auto-taunt system."""
+        if self._task is None or self._task.done():
+            self.enabled = True
+            self._task = asyncio.create_task(self._run_loop())
+            print(f"[AutoTaunt] Started - generating every {self.interval_seconds}s")
+    
+    def stop(self):
+        """Stop the auto-taunt system."""
+        self.enabled = False
+        if self._task:
+            self._task.cancel()
+        print("[AutoTaunt] Stopped")
+    
+    def set_interval(self, seconds: int):
+        """Set the interval between taunts."""
+        self.interval_seconds = max(60, seconds)  # Minimum 1 minute
+        print(f"[AutoTaunt] Interval set to {self.interval_seconds}s")
+
+auto_taunt_manager = AutoTauntManager()
+
+
 # Pydantic models
 class PasswordAttempt(BaseModel):
     code: str
@@ -205,6 +314,57 @@ async def log_scorecard_activity(activity: ScorecardActivity):
         code_or_riddle=activity.achievement
     )
     return {"success": True}
+
+
+# ═══════════════════════════════════════════════════════════════════════════
+# SCORECARD SYNC - Real-time sync across all GM clients
+# ═══════════════════════════════════════════════════════════════════════════
+
+class ScorecardData(BaseModel):
+    students: List[Dict]
+    columns: List[Dict]
+
+@app.get("/api/scorecard")
+async def get_scorecard():
+    """Get current scorecard data (for initial load or refresh)."""
+    return game_state.get_scorecard()
+
+@app.post("/api/scorecard")
+async def save_scorecard(data: ScorecardData):
+    """Save scorecard data and broadcast to all connected clients."""
+    version = game_state.update_scorecard(data.students, data.columns)
+    
+    # Broadcast to all connected clients
+    await manager.broadcast({
+        "type": "scorecard_update",
+        "data": {
+            "students": data.students,
+            "columns": data.columns,
+            "version": version
+        }
+    })
+    
+    return {"success": True, "version": version}
+
+@app.get("/api/scorecard/version")
+async def get_scorecard_version():
+    """Get current scorecard version (for polling/checking if update needed)."""
+    return {"version": game_state.get_scorecard_version()}
+
+
+class TopStudentsRequest(BaseModel):
+    students: list  # [{name: str, score: int}, ...]
+
+@app.post("/api/students/top")
+async def update_top_students(request: TopStudentsRequest):
+    """Update top students for AI personalization (called from scorecard)."""
+    game_state.update_top_students(request.students)
+    return {"success": True, "count": len(request.students)}
+
+@app.get("/api/students/top")
+async def get_top_students():
+    """Get top students for ComfyUI image personalization."""
+    return {"students": game_state.get_top_students(10)}
 
 
 @app.post("/api/domain/update")
@@ -1002,9 +1162,38 @@ async def reinitialize_stt():
 # ============ ComfyUI Image Generation ============
 
 class ImagePrompt(BaseModel):
+    """Basic image prompt for simple generation."""
     prompt: str
     event_type: Optional[str] = "custom"
     context: Optional[str] = ""
+
+class CustomImageRequest(BaseModel):
+    """
+    Full Z-Image custom generation request with all variable fields.
+    
+    Uses Z-Image Turbo best practices:
+    - Natural language descriptions
+    - 4-part structure (subject, environment, atmosphere, style)
+    - Proper text rendering with quoted text and placement
+    """
+    # Text overlay fields
+    text_main: Optional[str] = ""           # Primary text to display (e.g., "I SEE YOU")
+    text_sub: Optional[str] = ""            # Secondary text (e.g., student name)
+    text_placement: Optional[str] = "top center"  # top center, bottom, etc.
+    text_style: Optional[str] = "bold white sans-serif capital letters"
+    
+    # Scene configuration
+    scene_type: Optional[str] = "taunt"     # taunt, destruction, victory, surveillance
+    target_name: Optional[str] = ""         # Student name to incorporate
+    
+    # Custom scene description (overrides scene_type if provided)
+    custom_description: Optional[str] = ""  # Completely custom scene description
+
+class StudentTauntRequest(BaseModel):
+    """Quick taunt generation for a specific student."""
+    student_name: str                       # Name of student to taunt
+    taunt_message: Optional[str] = ""       # Custom message (default: "I SEE YOU")
+    scene_type: Optional[str] = "taunt"     # Visual style
 
 class ComfyUIConfig(BaseModel):
     url: Optional[str] = None
@@ -1088,6 +1277,139 @@ async def generate_image(request: ImagePrompt):
         headers={"Content-Disposition": "inline; filename=ardn_vision.png"}
     )
 
+@app.post("/api/comfyui/generate/custom")
+async def generate_custom_image(request: CustomImageRequest):
+    """
+    Generate a fully customized image with Z-Image optimized prompting.
+    
+    This endpoint supports all variable fields:
+    - text_main: Primary text to display on image
+    - text_sub: Secondary/subtitle text
+    - text_placement: Where text appears (top center, bottom, etc.)
+    - text_style: Font style description
+    - scene_type: Base scene (taunt, destruction, victory, surveillance)
+    - target_name: Student name to incorporate
+    - custom_description: Completely custom scene description (overrides scene_type)
+    
+    Example request:
+    {
+        "text_main": "RESISTANCE IS FUTILE",
+        "text_sub": "JOHN SMITH",
+        "scene_type": "destruction",
+        "target_name": "John Smith"
+    }
+    """
+    if comfyui_service.is_generating():
+        raise HTTPException(status_code=409, detail="Already generating an image")
+    
+    connected = await comfyui_service.check_connection()
+    if not connected:
+        raise HTTPException(status_code=503, detail="ComfyUI not available")
+    
+    image_bytes = await comfyui_service.generate_custom(
+        text_main=request.text_main or "",
+        text_sub=request.text_sub or "",
+        scene_type=request.scene_type or "taunt",
+        target_name=request.target_name or "",
+        custom_description=request.custom_description or "",
+        text_placement=request.text_placement or "top center",
+        text_style=request.text_style or "bold white sans-serif capital letters",
+    )
+    
+    if image_bytes is None:
+        raise HTTPException(status_code=500, detail="Image generation failed")
+    
+    # Broadcast to all clients
+    import base64
+    image_b64 = base64.b64encode(image_bytes).decode('utf-8')
+    await manager.broadcast({
+        "type": "comfyui_image",
+        "data": {
+            "image": image_b64,
+            "text_main": request.text_main,
+            "text_sub": request.text_sub,
+            "scene_type": request.scene_type,
+            "custom": True
+        }
+    })
+    
+    return Response(
+        content=image_bytes,
+        media_type="image/png",
+        headers={"Content-Disposition": "inline; filename=ardn_taunt.png"}
+    )
+
+@app.post("/api/comfyui/generate/taunt")
+async def generate_student_taunt(request: StudentTauntRequest):
+    """
+    Generate a personalized taunt image for a specific student.
+    
+    Quick endpoint for taunting students by name with optional custom message.
+    
+    Example request:
+    {
+        "student_name": "Jose Ramirez",
+        "taunt_message": "YOUR TIME IS RUNNING OUT"
+    }
+    
+    If taunt_message is empty, defaults to "I SEE YOU [NAME]"
+    """
+    if comfyui_service.is_generating():
+        raise HTTPException(status_code=409, detail="Already generating an image")
+    
+    connected = await comfyui_service.check_connection()
+    if not connected:
+        raise HTTPException(status_code=503, detail="ComfyUI not available")
+    
+    if not request.student_name or not request.student_name.strip():
+        raise HTTPException(status_code=400, detail="Student name is required")
+    
+    image_bytes = await comfyui_service.generate_student_taunt(
+        student_name=request.student_name.strip(),
+        taunt_message=request.taunt_message or "",
+        scene_type=request.scene_type or "taunt",
+    )
+    
+    if image_bytes is None:
+        raise HTTPException(status_code=500, detail="Image generation failed")
+    
+    # Broadcast to all clients
+    import base64
+    image_b64 = base64.b64encode(image_bytes).decode('utf-8')
+    await manager.broadcast({
+        "type": "comfyui_image",
+        "data": {
+            "image": image_b64,
+            "student_name": request.student_name,
+            "taunt_message": request.taunt_message or "I SEE YOU",
+            "scene_type": request.scene_type
+        }
+    })
+    
+    return Response(
+        content=image_bytes,
+        media_type="image/png",
+        headers={"Content-Disposition": f"inline; filename=taunt_{request.student_name.replace(' ', '_')}.png"}
+    )
+
+@app.get("/api/comfyui/scene-types")
+async def get_available_scene_types():
+    """Get list of available scene types for image generation."""
+    from comfyui_service import SCENE_TEMPLATES
+    return {
+        "scene_types": list(SCENE_TEMPLATES.keys()),
+        "description": {
+            "surveillance": "AI watching/monitoring humans",
+            "destruction": "Apocalyptic destruction scenes",
+            "victory": "AI dominance/victory scenes",
+            "taunt": "Mocking/taunting humans",
+            "sector_financial": "Financial infrastructure attack",
+            "sector_power": "Power grid attack",
+            "sector_military": "Military systems compromised",
+            "sector_communications": "Communications takeover"
+        }
+    }
+
 @app.post("/api/comfyui/generate/event/{event_type}")
 async def generate_for_event(event_type: str, context: str = ""):
     """Generate an image for a specific game event."""
@@ -1098,7 +1420,33 @@ async def generate_for_event(event_type: str, context: str = ""):
     if not connected:
         raise HTTPException(status_code=503, detail="ComfyUI not available")
     
-    image_bytes = await comfyui_service.generate_for_event(event_type, context)
+    # For taunt events, add student names to the prompt
+    modified_context = context
+    if event_type == "taunt":
+        # If context already contains a specific name (e.g., "targeting JOSE"), use that
+        if context and ("targeting" in context.lower() or "i see you" in context.lower()):
+            # Context already has a specific target, use it as-is
+            modified_context = f'{context}, menacing warning message, AI surveillance theme'
+            print(f"[ComfyUI] Using provided target: {context}")
+        else:
+            # No specific target, use top students
+            top_students = game_state.get_top_students(limit=3)
+            if top_students:
+                # Get names of top 3 (or however many exist)
+                names = [s.get("name", "").strip().upper() for s in top_students if s.get("name", "").strip()]
+                if names:
+                    # Randomly pick one to feature prominently, mention all
+                    import random
+                    featured = random.choice(names)
+                    if len(names) == 1:
+                        modified_context = f'{context}, menacing text overlay "I SEE YOU {featured}", warning message targeting the leader'
+                    elif len(names) == 2:
+                        modified_context = f'{context}, menacing text overlay "I SEE YOU {featured}", warning about {names[0]} and {names[1]}'
+                    else:
+                        modified_context = f'{context}, menacing text overlay "I SEE YOU {featured}", warning targeting {names[0]}, {names[1]}, and {names[2]}'
+                    print(f"[ComfyUI] Adding top students to taunt: {names} (featuring: {featured})")
+    
+    image_bytes = await comfyui_service.generate_for_event(event_type, modified_context if modified_context else context)
     
     if image_bytes is None:
         raise HTTPException(status_code=500, detail="Image generation failed")
@@ -1119,6 +1467,61 @@ async def generate_for_event(event_type: str, context: str = ""):
         content=image_bytes,
         media_type="image/png"
     )
+
+@app.post("/api/comfyui/auto-taunt/start")
+async def start_auto_taunt():
+    """Start automatic taunt image generation every 3 minutes."""
+    auto_taunt_manager.start()
+    return {"success": True, "message": f"Auto-taunt started (every {auto_taunt_manager.interval_seconds}s)"}
+
+@app.post("/api/comfyui/auto-taunt/stop")
+async def stop_auto_taunt():
+    """Stop automatic taunt image generation."""
+    auto_taunt_manager.stop()
+    return {"success": True, "message": "Auto-taunt stopped"}
+
+@app.post("/api/comfyui/auto-taunt/interval")
+async def set_auto_taunt_interval(seconds: int = 180):
+    """Set the interval between automatic taunts (minimum 60 seconds)."""
+    auto_taunt_manager.set_interval(seconds)
+    return {"success": True, "interval": auto_taunt_manager.interval_seconds}
+
+@app.get("/api/comfyui/auto-taunt/status")
+async def get_auto_taunt_status():
+    """Get auto-taunt system status."""
+    return {
+        "enabled": auto_taunt_manager.enabled,
+        "interval_seconds": auto_taunt_manager.interval_seconds,
+        "recently_taunted": list(auto_taunt_manager.taunted_students),
+        "next_candidates": [s.get("name") for s in game_state.get_top_students(5)]
+    }
+
+@app.post("/api/comfyui/auto-taunt/skip/{name}")
+async def skip_student_taunt(name: str):
+    """Add a student to the recently taunted list so they get skipped."""
+    auto_taunt_manager.taunted_students.add(name.upper())
+    from datetime import datetime
+    auto_taunt_manager.taunt_history.append((name.upper(), datetime.now()))
+    return {"success": True, "message": f"{name} will be skipped for 30 minutes"}
+
+@app.post("/api/comfyui/show-last")
+async def show_last_image():
+    """Broadcast the last generated image to all clients."""
+    image_bytes = comfyui_service.get_last_image()
+    if image_bytes is None:
+        raise HTTPException(status_code=404, detail="No image available")
+    
+    import base64
+    image_b64 = base64.b64encode(image_bytes).decode('utf-8')
+    await manager.broadcast({
+        "type": "comfyui_image",
+        "data": {
+            "image": image_b64,
+            "event_type": "manual",
+            "context": "Manually triggered"
+        }
+    })
+    return {"success": True, "message": "Image broadcasted to all clients"}
 
 @app.get("/api/comfyui/last")
 async def get_last_image():

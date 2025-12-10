@@ -24,6 +24,8 @@ const DEFAULT_COLUMNS = [
   { id: 'phase1_decrypt', name: 'Decrypt Email', points: 5, category: 'phase1' },
   { id: 'phase1_lazers', name: 'Dodge Lazers', points: 5, category: 'phase1' },
   { id: 'phase1_locks', name: 'Pick Locks (2)', points: 5, category: 'phase1' },
+  { id: 'phase1_ownpicks', name: 'Own Picks', points: 5, category: 'phase1' },
+  { id: 'phase1_shot', name: 'SHOT', points: -1, category: 'phase1' },
   
   // Phase 2 - Image Clue Words (find words hidden in sector images)
   { id: 'phase2_flatline', name: 'FLATLINE', points: 5, category: 'phase2' },
@@ -171,18 +173,68 @@ function StudentScorecard() {
     }
   }, [columns, students, categoryFilter])
 
-  // Load saved data on mount
+  // Track if we've loaded from server
+  const [serverVersion, setServerVersion] = useState(0)
+  const serverVersionRef = useRef(0)
+  const [isSaving, setIsSaving] = useState(false)
+  const [lastSaved, setLastSaved] = useState(null)
+  const saveTimeoutRef = useRef(null)
+  const hasUserMadeChanges = useRef(false)  // CRITICAL: Don't save until user makes a change
+  const isInitialLoad = useRef(true)  // Prevent saving during initial load
+  const isUserTyping = useRef(false)  // Block incoming updates while user is typing
+  const typingTimeoutRef = useRef(null)  // Timer to reset typing flag
+  
+  // Keep ref in sync with state
   useEffect(() => {
-    const saved = localStorage.getItem('ardn_scorecard')
-    if (saved) {
-      try {
-        const data = JSON.parse(saved)
-        if (data.students) setStudents(data.students)
-        if (data.columns) setColumns(data.columns)
-      } catch (e) {
-        console.error('Failed to load scorecard:', e)
-      }
-    }
+    serverVersionRef.current = serverVersion
+  }, [serverVersion])
+  
+  // Load saved data on mount - prefer server data over localStorage
+  useEffect(() => {
+    // First try to load from server
+    fetch(`${API_BASE}/api/scorecard`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.students && data.students.length > 0) {
+          console.log('[Scorecard] Loaded from server, version:', data.version)
+          setStudents(data.students)
+          if (data.columns && data.columns.length > 0) {
+            setColumns(data.columns)
+          }
+          setServerVersion(data.version || 0)
+        } else {
+          // Fall back to localStorage if server is empty
+          const saved = localStorage.getItem('ardn_scorecard')
+          if (saved) {
+            try {
+              const localData = JSON.parse(saved)
+              if (localData.students) setStudents(localData.students)
+              if (localData.columns) setColumns(localData.columns)
+              console.log('[Scorecard] Loaded from localStorage (server empty)')
+            } catch (e) {
+              console.error('Failed to load scorecard:', e)
+            }
+          }
+        }
+        // Mark initial load as complete AFTER setting data
+        setTimeout(() => { isInitialLoad.current = false }, 100)
+      })
+      .catch(() => {
+        // Server not available, use localStorage
+        const saved = localStorage.getItem('ardn_scorecard')
+        if (saved) {
+          try {
+            const data = JSON.parse(saved)
+            if (data.students) setStudents(data.students)
+            if (data.columns) setColumns(data.columns)
+            console.log('[Scorecard] Loaded from localStorage (server unavailable)')
+          } catch (e) {
+            console.error('Failed to load scorecard:', e)
+          }
+        }
+        // Mark initial load as complete
+        setTimeout(() => { isInitialLoad.current = false }, 100)
+      })
     
     // Fetch game state
     fetch(`${API_BASE}/api/state`)
@@ -240,6 +292,28 @@ function StudentScorecard() {
           if (msg.type === 'state_update' && msg.data) {
             setGameState(msg.data)
           }
+          
+          // Listen for scorecard updates from other GMs
+          if (msg.type === 'scorecard_update' && msg.data) {
+            const { students: newStudents, columns: newColumns, version } = msg.data
+            
+            // DON'T apply updates while user is actively typing - prevents losing characters
+            if (isUserTyping.current) {
+              console.log(`[Scorecard] Ignoring update v${version} - user is typing`)
+              return
+            }
+            
+            // Only apply if this is a newer version than what we have (use ref to avoid stale closure)
+            if (version > serverVersionRef.current) {
+              console.log(`[Scorecard] Received update from server, version: ${version}`)
+              setStudents(newStudents)
+              if (newColumns && newColumns.length > 0) {
+                setColumns(newColumns)
+              }
+              setServerVersion(version)
+              setLastSaved(new Date().toLocaleTimeString())
+            }
+          }
         } catch (e) {
           // Ignore parse errors
         }
@@ -263,14 +337,81 @@ function StudentScorecard() {
     }
   }, [])
 
-  // Auto-save when data changes
+  // Save to server (debounced)
+  const saveToServer = useCallback(async (studentsData, columnsData) => {
+    if (isSaving) return
+    setIsSaving(true)
+    try {
+      const response = await fetch(`${API_BASE}/api/scorecard`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ students: studentsData, columns: columnsData })
+      })
+      const result = await response.json()
+      if (result.version) {
+        setServerVersion(result.version)
+      }
+      setLastSaved(new Date().toLocaleTimeString())
+      console.log('[Scorecard] Saved to server, version:', result.version)
+    } catch (e) {
+      console.error('[Scorecard] Failed to save to server:', e)
+    } finally {
+      setIsSaving(false)
+    }
+  }, [isSaving])
+  
+  // Manual save function (always saves, bypasses the hasUserMadeChanges check)
+  const handleManualSave = useCallback(() => {
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+    }
+    hasUserMadeChanges.current = true  // Force enable saving
+    saveToServer(students, columns)
+  }, [students, columns, saveToServer])
+  
+  // Auto-save when data changes (both localStorage and server)
   useEffect(() => {
+    // Skip saving during initial load
+    if (isInitialLoad.current) {
+      return
+    }
+    
     const data = { students, columns }
     localStorage.setItem('ardn_scorecard', JSON.stringify(data))
-  }, [students, columns])
+    
+    // Only save to server if user has made changes (prevents overwriting with empty data)
+    if (!hasUserMadeChanges.current) {
+      return
+    }
+    
+    // Debounced save to server (wait 500ms after last change)
+    if (saveTimeoutRef.current) {
+      clearTimeout(saveTimeoutRef.current)
+    }
+    saveTimeoutRef.current = setTimeout(() => {
+      saveToServer(students, columns)
+    }, 500)
+    
+    return () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current)
+      }
+    }
+  }, [students, columns, saveToServer])
 
   // Update student name
   const updateStudentName = useCallback((studentId, field, value) => {
+    hasUserMadeChanges.current = true  // Mark that user made a change
+    isUserTyping.current = true  // Block incoming updates while typing
+    
+    // Reset typing flag after 2 seconds of no typing
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+    }
+    typingTimeoutRef.current = setTimeout(() => {
+      isUserTyping.current = false
+    }, 2000)
+    
     setStudents(prev => prev.map(s => 
       s.id === studentId ? { ...s, [field]: value } : s
     ))
@@ -278,6 +419,17 @@ function StudentScorecard() {
 
   // Toggle achievement and adjust threat level
   const toggleAchievement = useCallback(async (studentId, columnId) => {
+    hasUserMadeChanges.current = true  // Mark that user made a change
+    isUserTyping.current = true  // Block incoming updates briefly
+    
+    // Reset typing flag after 1 second
+    if (typingTimeoutRef.current) {
+      clearTimeout(typingTimeoutRef.current)
+    }
+    typingTimeoutRef.current = setTimeout(() => {
+      isUserTyping.current = false
+    }, 1000)
+    
     // Find the column to get its point value
     const column = columns.find(c => c.id === columnId)
     const pointValue = column ? column.points : 0
@@ -408,6 +560,7 @@ function StudentScorecard() {
   // Add custom column
   const addColumn = () => {
     if (!newColumn.name.trim()) return
+    hasUserMadeChanges.current = true  // Mark that user made a change
     
     const id = `custom_${Date.now()}`
     setColumns(prev => [...prev, {
@@ -423,6 +576,7 @@ function StudentScorecard() {
   // Remove custom column
   const removeColumn = (columnId) => {
     if (!columnId.startsWith('custom_')) return
+    hasUserMadeChanges.current = true  // Mark that user made a change
     setColumns(prev => prev.filter(c => c.id !== columnId))
   }
 
@@ -718,7 +872,16 @@ function StudentScorecard() {
           <span>Avg per Student: <strong>{activeStudents.length ? Math.round(classTotalPoints / activeStudents.length) : 0} pts</strong></span>
         </div>
         <div className="auto-save-notice">
-          ✓ Auto-saved to browser
+          {isSaving ? (
+            <span className="saving">⏳ Saving...</span>
+          ) : lastSaved ? (
+            <span className="saved">✓ Synced at {lastSaved}</span>
+          ) : (
+            <span>✓ Auto-sync enabled</span>
+          )}
+          <button onClick={handleManualSave} className="btn-sync" title="Force sync now">
+            🔄 Sync
+          </button>
         </div>
       </footer>
     </div>

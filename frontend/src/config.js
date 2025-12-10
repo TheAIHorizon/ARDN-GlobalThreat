@@ -6,15 +6,18 @@
 // Check if we're in production (Docker/nginx) or development (Vite dev server)
 const isProduction = import.meta.env.PROD
 
+// Get the backend host - use same hostname as frontend but port 8333
+const backendHost = `${window.location.hostname}:8333`
+
 // In production (Docker), nginx proxies /api and /ws to the backend
-// In development, we connect directly to localhost:8333
+// In development, we connect to the same host on port 8333
 export const API_BASE = isProduction 
   ? '' 
-  : 'http://localhost:8333'
+  : `http://${backendHost}`
 
 export const WS_BASE = isProduction 
   ? `ws://${window.location.host}` 
-  : 'ws://localhost:8333'
+  : `ws://${backendHost}`
 
 // WebSocket endpoints
 export const WS_STATE = `${WS_BASE}/ws/state`
@@ -46,6 +49,7 @@ export default {
   API_EVENTS,
   API_PASSWORDS,
 }
+
 
 
 
